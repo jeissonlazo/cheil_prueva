@@ -1,0 +1,45 @@
+<div class="hotel-gallery space-y-3">
+  @if (orderedPhotos().length === 0) {
+    <div class="hotel-gallery__empty" role="img" aria-label="El hotel aún no tiene fotografías">
+      <span class="hotel-gallery__empty-mark" aria-hidden="true">NTS</span>
+      <p class="hotel-gallery__empty-title">Galería no disponible</p>
+      <p class="hotel-gallery__empty-text">Este hotel todavía no ha publicado fotografías.</p>
+    </div>
+  } @else {
+    @if (selectedPhoto(); as photo) {
+      <div class="hotel-gallery__main overflow-hidden rounded-2xl border bg-muted">
+        <img
+          class="hotel-gallery__main-image"
+          [src]="photo.url"
+          [alt]="photo.altText || 'Fotografía del hotel'"
+        />
+      </div>
+    }
+
+    @if (orderedPhotos().length > 1) {
+      <div
+        class="flex gap-3 overflow-x-auto pb-1"
+        role="list"
+        aria-label="Miniaturas de fotografías"
+      >
+        @for (photo of orderedPhotos(); track photo.id; let i = $index) {
+          <button
+            type="button"
+            role="listitem"
+            class="hotel-gallery__thumb"
+            [class.hotel-gallery__thumb--active]="selectedIndex() === i"
+            [attr.aria-label]="'Ver fotografía ' + (i + 1)"
+            [attr.aria-pressed]="selectedIndex() === i"
+            (click)="select(i)"
+          >
+            <img
+              [src]="photo.url"
+              [alt]="photo.altText || 'Miniatura de fotografía ' + (i + 1)"
+              loading="lazy"
+            />
+          </button>
+        }
+      </div>
+    }
+  }
+</div>

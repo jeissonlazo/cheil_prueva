@@ -1,0 +1,86 @@
+<form class="room-unit-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="space-y-1">
+    <h2 class="text-lg font-semibold">
+      {{ editing ? 'Editar habitación' : 'Nueva habitación' }}
+    </h2>
+    <p class="text-muted-foreground text-sm">
+      Registra una unidad física del hotel y su estado operativo.
+    </p>
+  </div>
+
+  @if (errorMessage()) {
+    <div hlmAlert variant="destructive">
+      <h3 hlmAlertTitle>No se pudo guardar</h3>
+      <p hlmAlertDescription>{{ errorMessage() }}</p>
+    </div>
+  }
+
+  <hlm-field>
+    <label hlmFieldLabel for="room-unit-type">Tipo de habitación</label>
+    <hlm-native-select selectId="room-unit-type" formControlName="roomTypeId">
+      @for (type of context.roomTypes; track type.id) {
+        <option hlmNativeSelectOption [value]="type.id">
+          {{ type.name }}{{ type.status === 'INACTIVE' ? ' (inactivo)' : '' }}
+        </option>
+      }
+    </hlm-native-select>
+    <hlm-field-error validator="required">Selecciona un tipo de habitación.</hlm-field-error>
+  </hlm-field>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <hlm-field>
+      <label hlmFieldLabel for="room-unit-number">Número de habitación</label>
+      <input
+        hlmInput
+        id="room-unit-number"
+        type="text"
+        formControlName="roomNumber"
+        autocomplete="off"
+        placeholder="101"
+      />
+      <hlm-field-error validator="required">El número es obligatorio.</hlm-field-error>
+      <hlm-field-error validator="maxlength">
+        No puede superar 20 caracteres.
+      </hlm-field-error>
+    </hlm-field>
+
+    <hlm-field>
+      <label hlmFieldLabel for="room-unit-floor">Piso</label>
+      <input
+        hlmInput
+        id="room-unit-floor"
+        type="number"
+        step="1"
+        formControlName="floor"
+        placeholder="Opcional"
+      />
+      <hlm-field-error validator="pattern">Debe ser un número entero.</hlm-field-error>
+      <p class="text-muted-foreground text-xs">Opcional; puede ser negativo para sótanos.</p>
+    </hlm-field>
+  </div>
+
+  <hlm-field>
+    <label hlmFieldLabel for="room-unit-status">Estado</label>
+    <hlm-native-select selectId="room-unit-status" formControlName="status">
+      <option hlmNativeSelectOption value="AVAILABLE">Disponible</option>
+      <option hlmNativeSelectOption value="MAINTENANCE">Mantenimiento</option>
+      <option hlmNativeSelectOption value="INACTIVE">Inactiva</option>
+    </hlm-native-select>
+    <p class="text-muted-foreground text-xs">
+      Disponible es el estado operativo; la disponibilidad por fechas se consulta en la
+      pestaña Disponibilidad.
+    </p>
+  </hlm-field>
+
+  <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button hlmBtn type="button" variant="outline" (click)="cancel()">Cancelar</button>
+    <button hlmBtn type="submit" [disabled]="saving()">
+      @if (saving()) {
+        <hlm-spinner aria-label="Guardando habitación" />
+        Guardando...
+      } @else {
+        Guardar
+      }
+    </button>
+  </div>
+</form>

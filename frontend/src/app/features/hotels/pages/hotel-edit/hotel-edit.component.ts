@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -13,6 +20,7 @@ import {
   type HotelFormValue,
 } from '../../components/hotel-form/hotel-form.component';
 import { HotelPhotoManagerComponent } from '../../components/hotel-photo-manager/hotel-photo-manager.component';
+import { HotelRoomsManagerComponent } from '../../components/hotel-rooms-manager/hotel-rooms-manager.component';
 import type { Hotel } from '../../models/hotel.model';
 import { HotelsService } from '../../services/hotels.service';
 
@@ -26,11 +34,12 @@ import { HotelsService } from '../../services/hotels.service';
     HlmSkeletonImports,
     HotelFormComponent,
     HotelPhotoManagerComponent,
+    HotelRoomsManagerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="p-4 sm:p-8">
-      <div class="mx-auto max-w-3xl space-y-6">
+      <div class="mx-auto max-w-5xl space-y-6">
         <header class="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 class="text-2xl font-semibold tracking-tight">Editar hotel</h1>
@@ -78,6 +87,7 @@ import { HotelsService } from '../../services/hotels.service';
 
         @if (hotel(); as currentHotel) {
           <app-hotel-photo-manager [hotelId]="currentHotel.id" />
+          <app-hotel-rooms-manager [hotelId]="currentHotel.id" />
         }
       </div>
     </main>

@@ -1,0 +1,133 @@
+<section
+  class="rounded-2xl border bg-background p-5 shadow-sm sm:p-6"
+  aria-labelledby="availability-title"
+>
+  <div class="space-y-2">
+    <h2 id="availability-title" class="text-2xl font-semibold tracking-tight">
+      Consulta de disponibilidad
+    </h2>
+    <p class="text-muted-foreground text-sm">
+      La disponibilidad es informativa y no constituye una reserva. No se realiza ningún cargo.
+    </p>
+  </div>
+
+  <form
+    class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto] lg:items-end"
+    [formGroup]="availabilityForm"
+    (ngSubmit)="checkAvailability()"
+    novalidate
+  >
+    <hlm-field>
+      <label hlmFieldLabel for="public-availability-checkin">Entrada</label>
+      <input
+        hlmInput
+        id="public-availability-checkin"
+        type="date"
+        formControlName="checkIn"
+      />
+      <hlm-field-error validator="required">Selecciona la fecha de entrada.</hlm-field-error>
+    </hlm-field>
+
+    <hlm-field>
+      <label hlmFieldLabel for="public-availability-checkout">Salida</label>
+      <input
+        hlmInput
+        id="public-availability-checkout"
+        type="date"
+        formControlName="checkOut"
+      />
+      <hlm-field-error validator="required">Selecciona la fecha de salida.</hlm-field-error>
+    </hlm-field>
+
+    <hlm-field>
+      <label hlmFieldLabel for="public-availability-guests">Huéspedes</label>
+      <input
+        hlmInput
+        id="public-availability-guests"
+        type="number"
+        min="1"
+        step="1"
+        formControlName="guests"
+      />
+      <hlm-field-error validator="required">Indica los huéspedes.</hlm-field-error>
+      <hlm-field-error validator="min">Debe ser al menos 1 huésped.</hlm-field-error>
+    </hlm-field>
+
+    <button hlmBtn type="submit" [disabled]="loading()">
+      @if (loading()) {
+        <hlm-spinner aria-label="Consultando disponibilidad" />
+        Consultando…
+      } @else {
+        Consultar disponibilidad
+      }
+    </button>
+  </form>
+
+  @if (
+    availabilityForm.hasError('dateRange') &&
+    (availabilityForm.dirty || availabilityForm.touched)
+  ) {
+    <p class="text-destructive mt-3 text-sm" role="alert">
+      La fecha de salida debe ser posterior a la fecha de entrada.
+    </p>
+  }
+
+  @if (errorMessage()) {
+    <div hlmAlert variant="destructive" class="mt-5">
+      <h3 hlmAlertTitle>No se pudo consultar la disponibilidad</h3>
+      <p hlmAlertDescription>{{ errorMessage() }}</p>
+    </div>
+  } @else if (result(); as availability) {
+    @if (availability.roomTypes.length === 0) {
+      <hlm-empty class="mt-5">
+        <hlm-empty-header>
+          <h3 hlmEmptyTitle>Sin disponibilidad</h3>
+          <p hlmEmptyDescription>
+            No se encontraron tipos de habitación disponibles para las fechas y huéspedes
+            seleccionados.
+          </p>
+        </hlm-empty-header>
+      </hlm-empty>
+    } @else {
+      <div class="mt-5 space-y-3" aria-live="polite">
+        <p class="text-muted-foreground text-sm">
+          Del {{ availability.checkIn }} al {{ availability.checkOut }} para
+          {{ availability.guests }}
+          {{ availability.guests === 1 ? 'huésped' : 'huéspedes' }}.
+        </p>
+
+        <div hlmTableContainer class="rounded-lg border">
+          <table hlmTable>
+            <caption hlmCaption class="sr-only">
+              Disponibilidad por tipo de habitación
+            </caption>
+            <thead hlmTHead>
+              <tr hlmTr>
+                <th hlmTh>Tipo</th>
+                <th hlmTh>Capacidad</th>
+                <th hlmTh>Precio por noche</th>
+                <th hlmTh class="text-right">Disponibles</th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (roomType of availability.roomTypes; track roomType.roomTypeId) {
+                <tr hlmTr>
+                  <td hlmTd class="font-medium">{{ roomType.name }}</td>
+                  <td hlmTd>{{ roomType.capacity }} huéspedes</td>
+                  <td hlmTd>{{ formatPrice(roomType.basePrice, roomType.currency) }}</td>
+                  <td hlmTd class="text-right">
+                    <span hlmBadge variant="secondary">{{ roomType.availableUnits }}</span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  } @else {
+    <p class="text-muted-foreground mt-4 text-sm">
+      Selecciona un rango de fechas y huéspedes para consultar la disponibilidad.
+    </p>
+  }
+</section>

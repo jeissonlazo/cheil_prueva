@@ -28,9 +28,7 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
           <div hlmCardHeader>
             <h2 hlmCardTitle>Sesión</h2>
             @if (store.isAuthenticated()) {
-              <p hlmCardDescription>
-                Sesión iniciada como {{ store.user()?.email }}.
-              </p>
+              <p hlmCardDescription>Sesión iniciada como {{ store.user()?.email }}.</p>
             } @else {
               <p hlmCardDescription>No has iniciado sesión.</p>
             }

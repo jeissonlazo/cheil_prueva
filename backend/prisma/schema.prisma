@@ -60,6 +60,9 @@ model Hotel {
   city        String      @db.VarChar(100)
   country     String      @db.VarChar(100)
   status      HotelStatus @default(ACTIVE)
+  // Preparados para el módulo de reseñas; permanecen null/0 mientras no existan reseñas.
+  ratingAvg   Decimal?    @map("rating_avg") @db.Decimal(3, 2)
+  reviewCount Int         @default(0) @map("review_count")
   createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
 

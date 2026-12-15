@@ -1,0 +1,29 @@
+.hotel-rooms-manager {
+  &__status-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    flex: 0 0 auto;
+    border-radius: 9999px;
+    background-color: var(--muted-foreground);
+
+    &--available {
+      background-color: #059669;
+    }
+
+    &--maintenance {
+      background-color: #d97706;
+    }
+
+    &--inactive {
+      background-color: #94a3b8;
+    }
+  }
+
+  &__room-number {
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 2rem;
+    letter-spacing: -0.02em;
+  }
+}

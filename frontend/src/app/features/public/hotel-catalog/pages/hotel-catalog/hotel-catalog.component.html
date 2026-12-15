@@ -1,0 +1,112 @@
+<div class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
+  <header class="space-y-2">
+    <p class="text-primary text-sm font-medium">Catálogo</p>
+    <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Hoteles activos</h1>
+    <p class="text-muted-foreground max-w-2xl">
+      Encuentra hoteles por nombre o ciudad, ordénalos y consulta su ficha para ver fotografías,
+      tipos de habitación y disponibilidad por fechas.
+    </p>
+  </header>
+
+  <section class="rounded-2xl border bg-background p-4 shadow-sm sm:p-5" aria-label="Filtros">
+    @if (citiesLoaded()) {
+      <app-hotel-catalog-filters
+        [cities]="cities()"
+        [initialFilters]="filters()"
+        (filtersChange)="onFiltersChange($event)"
+      />
+    } @else {
+      <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem_14rem_auto]">
+        <div hlmSkeleton class="h-9 w-full"></div>
+        <div hlmSkeleton class="h-9 w-full"></div>
+        <div hlmSkeleton class="h-9 w-full"></div>
+        <div hlmSkeleton class="h-9 w-full"></div>
+      </div>
+    }
+  </section>
+
+  @if (errorMessage()) {
+    <div hlmAlert variant="destructive">
+      <h2 hlmAlertTitle>No se pudieron cargar los hoteles</h2>
+      <p hlmAlertDescription>{{ errorMessage() }}</p>
+      <div class="mt-3">
+        <button hlmBtn type="button" variant="outline" size="sm" (click)="reload()">
+          Reintentar
+        </button>
+      </div>
+    </div>
+  } @else if (loading()) {
+    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-label="Cargando hoteles">
+      @for (item of skeletonCards; track item) {
+        <div class="overflow-hidden rounded-xl border bg-background">
+          <div hlmSkeleton class="aspect-video w-full rounded-none"></div>
+          <div class="space-y-3 p-5">
+            <div hlmSkeleton class="h-5 w-3/4"></div>
+            <div hlmSkeleton class="h-4 w-1/2"></div>
+            <div hlmSkeleton class="h-4 w-full"></div>
+            <div hlmSkeleton class="h-8 w-28"></div>
+          </div>
+        </div>
+      }
+    </div>
+  } @else if (hotels().length === 0) {
+    <hlm-empty>
+      <hlm-empty-header>
+        <h2 hlmEmptyTitle>
+          {{ hasActiveFilters() ? 'Sin resultados' : 'No hay hoteles activos' }}
+        </h2>
+        <p hlmEmptyDescription>
+          {{
+            hasActiveFilters()
+              ? 'No se encontraron hoteles con los filtros actuales. Prueba con otros criterios.'
+              : 'Vuelve más tarde para descubrir nuevos hoteles.'
+          }}
+        </p>
+      </hlm-empty-header>
+    </hlm-empty>
+  } @else {
+    <div class="flex items-center justify-between gap-2">
+      <p class="text-muted-foreground text-sm">
+        {{ totalItems() }}
+        {{ totalItems() === 1 ? 'hotel encontrado' : 'hoteles encontrados' }}
+      </p>
+    </div>
+
+    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      @for (hotel of hotels(); track hotel.id) {
+        <app-hotel-card [hotel]="hotel" />
+      }
+    </div>
+
+    @if (totalPages() > 1) {
+      <nav
+        class="flex flex-wrap items-center justify-center gap-3 pt-2"
+        aria-label="Paginación del catálogo"
+      >
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          [disabled]="page() <= 1 || loading()"
+          (click)="onPageChange(page() - 1)"
+        >
+          Anterior
+        </button>
+        <span class="text-muted-foreground text-sm">
+          Página {{ page() }} de {{ totalPages() }}
+        </span>
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          [disabled]="page() >= totalPages() || loading()"
+          (click)="onPageChange(page() + 1)"
+        >
+          Siguiente
+        </button>
+      </nav>
+    }
+  }
+</div>

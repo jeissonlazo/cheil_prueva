@@ -40,11 +40,37 @@
 
       <div class="user-menu__separator" role="separator"></div>
 
-      <a cdkMenuItem routerLink="/" class="user-menu__item">Inicio</a>
+      <a
+        cdkMenuItem
+        routerLink="/"
+        routerLinkActive="user-menu__item--active"
+        ariaCurrentWhenActive="page"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="user-menu__item"
+      >
+        Inicio
+      </a>
 
       @if (store.isAdmin()) {
-        <a cdkMenuItem routerLink="/admin" class="user-menu__item">Panel de administración</a>
-        <a cdkMenuItem routerLink="/admin/hotels" class="user-menu__item">Gestión de hoteles</a>
+        <a
+          cdkMenuItem
+          routerLink="/admin"
+          routerLinkActive="user-menu__item--active"
+          ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: true }"
+          class="user-menu__item"
+        >
+          Panel de administración
+        </a>
+        <a
+          cdkMenuItem
+          routerLink="/admin/hotels"
+          routerLinkActive="user-menu__item--active"
+          ariaCurrentWhenActive="page"
+          class="user-menu__item"
+        >
+          Gestión de hoteles
+        </a>
       }
 
       <div class="user-menu__separator" role="separator"></div>
@@ -53,7 +79,7 @@
         cdkMenuItem
         type="button"
         class="user-menu__item user-menu__item--destructive"
-        (triggered)="logout()"
+        (cdkMenuItemTriggered)="logout()"
       >
         Cerrar sesión
       </button>

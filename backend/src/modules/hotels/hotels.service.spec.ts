@@ -15,6 +15,9 @@ type HotelFixture = {
   city: string;
   country: string;
   status: HotelStatus;
+  ratingAvg: number | null;
+  reviewCount: number;
+  photos?: Array<{ url: string }>;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -28,6 +31,9 @@ function makeHotel(overrides: Partial<HotelFixture> = {}): HotelFixture {
     city: 'Bogotá',
     country: 'Colombia',
     status: HotelStatus.ACTIVE,
+    ratingAvg: null,
+    reviewCount: 0,
+    photos: [],
     createdAt,
     updatedAt: createdAt,
     ...overrides,
@@ -178,6 +184,74 @@ describe('HotelsService', () => {
         service.findAll({ status: HotelStatus.INACTIVE }, false),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(prisma.hotel.findMany).not.toHaveBeenCalled();
+    });
+
+    it('filtra por ciudad y ordena por ciudad o fecha de creación', async () => {
+      await service.findAll({ city: '  bogotá ', sortBy: 'city', sortOrder: 'desc' }, true);
+
+      expect(prisma.hotel.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { city: { contains: 'bogotá', mode: 'insensitive' } },
+          orderBy: [{ city: 'desc' }, { id: 'asc' }],
+        }),
+      );
+
+      await service.findAll({ sortBy: 'createdAt', sortOrder: 'desc' }, true);
+
+      expect(prisma.hotel.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        }),
+      );
+    });
+
+    it('incluye la portada y mapea calificación y número de reseñas', async () => {
+      prisma.hotel.findMany.mockResolvedValue([
+        makeHotel({
+          ratingAvg: 4.5,
+          reviewCount: 8,
+          photos: [{ url: 'https://res.cloudinary.com/demo/cover.jpg' }],
+        }),
+      ]);
+
+      const result = await service.findAll({}, false);
+
+      expect(result.items[0]).toMatchObject({
+        rating: 4.5,
+        reviewCount: 8,
+        primaryPhotoUrl: 'https://res.cloudinary.com/demo/cover.jpg',
+      });
+      expect(prisma.hotel.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: {
+            photos: {
+              select: { url: true },
+              orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+              take: 1,
+            },
+          },
+        }),
+      );
+    });
+  });
+
+  describe('findCities', () => {
+    it('devuelve ciudades únicas de hoteles activos ordenadas', async () => {
+      prisma.hotel.findMany.mockResolvedValue([
+        { city: 'Bogotá' },
+        { city: 'Cali' },
+        { city: 'bogotá' },
+        { city: '  Medellín  ' },
+        { city: '   ' },
+      ]);
+
+      const cities = await service.findCities();
+
+      expect(prisma.hotel.findMany).toHaveBeenCalledWith({
+        where: { status: HotelStatus.ACTIVE },
+        select: { city: true },
+      });
+      expect(cities).toEqual(['Bogotá', 'Cali', 'Medellín']);
     });
   });
 

@@ -10,6 +10,9 @@ export class HotelResponseDto {
   city!: string;
   country!: string;
   status!: HotelStatus;
+  rating!: number | null;
+  reviewCount!: number;
+  primaryPhotoUrl!: string | null;
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -26,7 +29,11 @@ export interface PaginatedHotelsResponse {
   pagination: PaginationMeta;
 }
 
-export function toHotelResponse(hotel: HotelEntity): HotelResponseDto {
+export type HotelWithCover = HotelEntity & {
+  photos?: Array<{ url: string }>;
+};
+
+export function toHotelResponse(hotel: HotelWithCover): HotelResponseDto {
   return {
     id: hotel.id,
     name: hotel.name,
@@ -35,6 +42,12 @@ export function toHotelResponse(hotel: HotelEntity): HotelResponseDto {
     city: hotel.city,
     country: hotel.country,
     status: hotel.status,
+    rating:
+      hotel.ratingAvg === null || hotel.ratingAvg === undefined
+        ? null
+        : Number(hotel.ratingAvg),
+    reviewCount: hotel.reviewCount ?? 0,
+    primaryPhotoUrl: hotel.photos?.[0]?.url ?? null,
     createdAt: hotel.createdAt,
     updatedAt: hotel.updatedAt,
   };

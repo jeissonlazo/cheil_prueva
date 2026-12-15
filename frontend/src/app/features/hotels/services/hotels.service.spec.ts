@@ -15,6 +15,9 @@ const hotel: Hotel = {
   city: 'Bogotá',
   country: 'Colombia',
   status: 'ACTIVE',
+  rating: null,
+  reviewCount: 0,
+  primaryPhotoUrl: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -69,6 +72,32 @@ describe('HotelsService', () => {
     const request = httpMock.expectOne((req) => req.url === `${environment.apiUrl}/hotels`);
     expect(request.request.params.keys()).toEqual(['page']);
     request.flush(paginated);
+  });
+
+  it('envía ciudad y ordenamiento al listado', () => {
+    service
+      .list({ city: '  Bogotá ', sortBy: 'city', sortOrder: 'desc' })
+      .subscribe();
+
+    const request = httpMock.expectOne((req) => req.url === `${environment.apiUrl}/hotels`);
+    expect(request.request.params.get('city')).toBe('Bogotá');
+    expect(request.request.params.get('sortBy')).toBe('city');
+    expect(request.request.params.get('sortOrder')).toBe('desc');
+    request.flush(paginated);
+  });
+
+  it('lista las ciudades activas', () => {
+    let received: string[] | undefined;
+
+    service.listCities().subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/hotels/cities`);
+    expect(request.request.method).toBe('GET');
+    request.flush(['Bogotá', 'Cali']);
+
+    expect(received).toEqual(['Bogotá', 'Cali']);
   });
 
   it('obtiene un hotel por id', () => {

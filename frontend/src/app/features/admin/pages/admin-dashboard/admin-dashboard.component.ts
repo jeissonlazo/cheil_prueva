@@ -1,14 +1,12 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { AuthStore } from '../../../../core/auth/auth.store';
-import { AuthService } from '../../../../core/auth/services/auth.service';
 
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [RouterLink, HlmBadgeImports, HlmButtonImports, HlmCardImports],
+  imports: [RouterLink, HlmButtonImports, HlmCardImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="p-4 sm:p-8">
@@ -38,9 +36,4 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
 })
 export class AdminDashboardComponent {
   protected readonly store = inject(AuthStore);
-  private readonly authService = inject(AuthService);
-
-  protected logout(): void {
-    this.authService.logout();
-  }
 }

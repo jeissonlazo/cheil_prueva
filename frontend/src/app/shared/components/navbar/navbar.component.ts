@@ -8,6 +8,7 @@ import { UserMenuComponent } from '../user-menu/user-menu.component';
   selector: 'app-navbar',
   imports: [RouterLink, RouterLinkActive, HlmButtonImports, UserMenuComponent],
   templateUrl: './navbar.component.html',
+  styleUrl: './navbar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NavbarComponent {

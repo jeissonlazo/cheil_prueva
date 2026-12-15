@@ -8,6 +8,9 @@ export interface Hotel {
   city: string;
   country: string;
   status: HotelStatus;
+  rating: number | null;
+  reviewCount: number;
+  primaryPhotoUrl: string | null;
   createdAt: string;
   updatedAt: string;
 }

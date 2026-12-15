@@ -1,0 +1,35 @@
+// Enlaces de navegación principal (BEM).
+.nav-link {
+  border-radius: calc(var(--radius) - 2px);
+
+  &--active {
+    background-color: var(--muted);
+    color: var(--foreground);
+    font-weight: 600;
+  }
+}
+
+// Botón destacado de administración (Gestión de hoteles).
+.nav-cta {
+  display: inline-flex;
+  align-items: center;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border-radius: calc(var(--radius) - 2px);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 150ms ease;
+
+  &:hover {
+    background-color: color-mix(in oklch, var(--primary), transparent 15%);
+  }
+
+  &:focus-visible,
+  &--active {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}

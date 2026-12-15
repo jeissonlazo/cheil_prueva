@@ -1,0 +1,595 @@
+<section hlmCard>
+  <div hlmCardHeader>
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="space-y-1">
+        <h2 hlmCardTitle>Habitaciones</h2>
+        <p hlmCardDescription>
+          Tipos comerciales, unidades físicas y disponibilidad informativa por fechas.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button
+          hlmBtn
+          type="button"
+          variant="outline"
+          size="sm"
+          [disabled]="loading() || errorMessage() !== null"
+          (click)="openCreateType()"
+        >
+          Nuevo tipo
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          [disabled]="loading() || errorMessage() !== null || roomTypes().length === 0"
+          [attr.title]="
+            roomTypes().length === 0 ? 'Primero crea un tipo de habitación' : null
+          "
+          (click)="openCreateUnit()"
+        >
+          Nueva unidad
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div hlmCardContent class="space-y-6">
+    @if (loading()) {
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Cargando habitaciones">
+        @for (item of skeletonCards; track item) {
+          <div hlmSkeleton class="h-24 rounded-xl"></div>
+        }
+      </div>
+      <div class="flex gap-2">
+        <div hlmSkeleton class="h-8 w-28"></div>
+        <div hlmSkeleton class="h-8 w-28"></div>
+        <div hlmSkeleton class="h-8 w-36"></div>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        @for (item of skeletonRows; track item) {
+          <div hlmSkeleton class="h-40 rounded-xl"></div>
+        }
+      </div>
+    } @else if (errorMessage()) {
+      <div hlmAlert variant="destructive">
+        <h3 hlmAlertTitle>No se pudieron cargar las habitaciones</h3>
+        <p hlmAlertDescription>{{ errorMessage() }}</p>
+        <div class="mt-3">
+          <button hlmBtn type="button" variant="outline" size="sm" (click)="reload()">
+            Reintentar
+          </button>
+        </div>
+      </div>
+    } @else {
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-xl border bg-muted/30 p-4" data-stat="types">
+          <p class="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+            Tipos activos
+          </p>
+          <p class="mt-2 text-2xl font-semibold">
+            {{ activeTypeCount() }}
+            <span class="text-muted-foreground text-sm font-normal">
+              de {{ roomTypes().length }}
+            </span>
+          </p>
+          <p class="text-muted-foreground mt-1 text-xs">Categorías comerciales</p>
+        </div>
+        <div class="rounded-xl border bg-muted/30 p-4" data-stat="units">
+          <p class="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+            Unidades totales
+          </p>
+          <p class="mt-2 text-2xl font-semibold">{{ totalUnitCount() }}</p>
+          <p class="text-muted-foreground mt-1 text-xs">Habitaciones físicas registradas</p>
+        </div>
+        <div class="rounded-xl border bg-muted/30 p-4" data-stat="available">
+          <p class="text-muted-foreground flex items-center gap-2 text-xs font-medium uppercase tracking-wide">
+            <span class="hotel-rooms-manager__status-dot hotel-rooms-manager__status-dot--available"></span>
+            Disponibles
+          </p>
+          <p class="mt-2 text-2xl font-semibold">{{ availableUnitCount() }}</p>
+          <p class="text-muted-foreground mt-1 text-xs">Estado operativo</p>
+        </div>
+        <div class="rounded-xl border bg-muted/30 p-4" data-stat="maintenance">
+          <p class="text-muted-foreground flex items-center gap-2 text-xs font-medium uppercase tracking-wide">
+            <span class="hotel-rooms-manager__status-dot hotel-rooms-manager__status-dot--maintenance"></span>
+            Mantenimiento
+          </p>
+          <p class="mt-2 text-2xl font-semibold">{{ maintenanceUnitCount() }}</p>
+          <p class="text-muted-foreground mt-1 text-xs">Fuera de servicio temporal</p>
+        </div>
+      </div>
+
+      <div
+        class="flex flex-wrap items-center gap-2"
+        role="tablist"
+        aria-label="Secciones de habitaciones"
+      >
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          role="tab"
+          [variant]="activeTab() === 'types' ? 'default' : 'ghost'"
+          [attr.aria-selected]="activeTab() === 'types'"
+          (click)="selectTab('types')"
+        >
+          Tipos ({{ roomTypes().length }})
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          role="tab"
+          [variant]="activeTab() === 'units' ? 'default' : 'ghost'"
+          [attr.aria-selected]="activeTab() === 'units'"
+          (click)="selectTab('units')"
+        >
+          Unidades ({{ units().length }})
+        </button>
+        <button
+          hlmBtn
+          type="button"
+          size="sm"
+          role="tab"
+          [variant]="activeTab() === 'availability' ? 'default' : 'ghost'"
+          [attr.aria-selected]="activeTab() === 'availability'"
+          (click)="selectTab('availability')"
+        >
+          Disponibilidad
+        </button>
+      </div>
+
+      @switch (activeTab()) {
+        @case ('types') {
+          <div class="space-y-4">
+            <hlm-field class="max-w-sm">
+              <label hlmFieldLabel for="room-type-search">Buscar tipo</label>
+              <input
+                hlmInput
+                id="room-type-search"
+                type="search"
+                placeholder="Nombre o descripción"
+                [value]="typeSearch()"
+                (input)="onTypeSearch($event)"
+              />
+            </hlm-field>
+
+            @if (filteredTypes().length === 0) {
+              <hlm-empty>
+                <hlm-empty-header>
+                  <h3 hlmEmptyTitle>
+                    {{ roomTypes().length === 0 ? 'Sin tipos de habitación' : 'Sin coincidencias' }}
+                  </h3>
+                  <p hlmEmptyDescription>
+                    {{
+                      roomTypes().length === 0
+                        ? 'Crea el primer tipo para poder registrar unidades físicas.'
+                        : 'No hay tipos que coincidan con la búsqueda.'
+                    }}
+                  </p>
+                </hlm-empty-header>
+                @if (roomTypes().length > 0) {
+                  <hlm-empty-content>
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      (click)="clearTypeSearch()"
+                    >
+                      Limpiar búsqueda
+                    </button>
+                  </hlm-empty-content>
+                }
+              </hlm-empty>
+            } @else {
+              <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                @for (type of filteredTypes(); track type.id) {
+                  <article
+                    class="hotel-rooms-manager__type-card rounded-xl border bg-background p-4"
+                    [attr.data-type-name]="type.name"
+                  >
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0 space-y-1">
+                        <h3 class="truncate font-semibold">{{ type.name }}</h3>
+                        @if (type.description) {
+                          <p class="text-muted-foreground line-clamp-2 text-sm">
+                            {{ type.description }}
+                          </p>
+                        }
+                      </div>
+                      <span
+                        hlmBadge
+                        [variant]="type.status === 'ACTIVE' ? 'secondary' : 'outline'"
+                      >
+                        {{ typeStatusLabels[type.status] }}
+                      </span>
+                    </div>
+
+                    <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                      <div>
+                        <dt class="text-muted-foreground">Capacidad</dt>
+                        <dd>{{ type.capacity }} huéspedes</dd>
+                      </div>
+                      <div>
+                        <dt class="text-muted-foreground">Camas</dt>
+                        <dd class="truncate">{{ type.bedConfiguration || 'No definida' }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-muted-foreground">Precio</dt>
+                        <dd>{{ formatPrice(type.basePrice, type.currency) }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-muted-foreground">Unidades</dt>
+                        <dd>{{ typeUnitCount(type.id) }}</dd>
+                      </div>
+                    </dl>
+
+                    @if (typeUnitCount(type.id) > 0) {
+                      <p class="text-muted-foreground mt-3 text-xs">
+                        No se puede eliminar mientras tenga unidades.
+                      </p>
+                    }
+
+                    <div class="mt-4 flex flex-wrap gap-2">
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        (click)="openEditType(type)"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        (click)="openCreateUnit(type.id)"
+                      >
+                        Agregar unidad
+                      </button>
+                      <hlm-alert-dialog>
+                        <button
+                          hlmBtn
+                          hlmAlertDialogTrigger
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                          [disabled]="typeUnitCount(type.id) > 0"
+                          [attr.title]="
+                            typeUnitCount(type.id) > 0
+                              ? 'No se puede eliminar mientras tenga unidades'
+                              : null
+                          "
+                        >
+                          Eliminar
+                        </button>
+                        <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+                          <hlm-alert-dialog-header>
+                            <h2 hlmAlertDialogTitle>¿Eliminar tipo de habitación?</h2>
+                            <p hlmAlertDialogDescription>
+                              Se eliminará el tipo "{{ type.name }}". Esta acción no se puede
+                              deshacer.
+                            </p>
+                          </hlm-alert-dialog-header>
+                          <hlm-alert-dialog-footer>
+                            <button hlmAlertDialogCancel>Cancelar</button>
+                            <button
+                              hlmAlertDialogAction
+                              brnDialogClose
+                              variant="destructive"
+                              (click)="deleteType(type)"
+                            >
+                              Eliminar
+                            </button>
+                          </hlm-alert-dialog-footer>
+                        </hlm-alert-dialog-content>
+                      </hlm-alert-dialog>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @case ('units') {
+          <div class="space-y-4">
+            <div class="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+              <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <hlm-field class="sm:w-64">
+                  <label hlmFieldLabel for="room-unit-search">Buscar</label>
+                  <input
+                    hlmInput
+                    id="room-unit-search"
+                    type="search"
+                    placeholder="Número o tipo"
+                    [value]="unitSearch()"
+                    (input)="onUnitSearch($event)"
+                  />
+                </hlm-field>
+                <hlm-field class="sm:w-48">
+                  <label hlmFieldLabel for="room-unit-type-filter">Tipo</label>
+                  <hlm-native-select
+                    selectId="room-unit-type-filter"
+                    [value]="unitTypeFilter()"
+                    (valueChange)="onUnitTypeFilterChange($event)"
+                  >
+                    <option hlmNativeSelectOption value="ALL">Todos</option>
+                    @for (type of roomTypes(); track type.id) {
+                      <option hlmNativeSelectOption [value]="type.id">{{ type.name }}</option>
+                    }
+                  </hlm-native-select>
+                </hlm-field>
+              </div>
+
+              <div
+                class="flex flex-wrap items-center gap-2"
+                role="group"
+                aria-label="Filtrar unidades por estado"
+              >
+                @for (filter of unitStatusFilters; track filter.value) {
+                  <button
+                    hlmBtn
+                    type="button"
+                    size="sm"
+                    [variant]="unitStatusFilter() === filter.value ? 'default' : 'outline'"
+                    [attr.aria-pressed]="unitStatusFilter() === filter.value"
+                    (click)="unitStatusFilter.set(filter.value)"
+                  >
+                    {{ filter.label }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (filteredUnits().length === 0) {
+              <hlm-empty>
+                <hlm-empty-header>
+                  <h3 hlmEmptyTitle>
+                    {{ units().length === 0 ? 'Sin unidades físicas' : 'Sin coincidencias' }}
+                  </h3>
+                  <p hlmEmptyDescription>
+                    {{
+                      units().length === 0
+                        ? roomTypes().length === 0
+                          ? 'Primero crea un tipo de habitación.'
+                          : 'Registra la primera habitación del hotel.'
+                        : 'Prueba con otros filtros.'
+                    }}
+                  </p>
+                </hlm-empty-header>
+                @if (units().length > 0) {
+                  <hlm-empty-content>
+                    <button
+                      hlmBtn
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      (click)="clearUnitFilters()"
+                    >
+                      Limpiar filtros
+                    </button>
+                  </hlm-empty-content>
+                }
+              </hlm-empty>
+            } @else {
+              <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                @for (unit of filteredUnits(); track unit.id) {
+                  <article
+                    class="hotel-rooms-manager__unit-card rounded-xl border bg-background p-4"
+                    [attr.data-room-number]="unit.roomNumber"
+                    [attr.data-unit-status]="unit.status"
+                  >
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <p class="hotel-rooms-manager__room-number">{{ unit.roomNumber }}</p>
+                        <p class="text-muted-foreground truncate text-sm">
+                          {{ roomTypeName(unit.roomTypeId) }}
+                        </p>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <span
+                          class="hotel-rooms-manager__status-dot"
+                          [class.hotel-rooms-manager__status-dot--available]="
+                            unit.status === 'AVAILABLE'
+                          "
+                          [class.hotel-rooms-manager__status-dot--maintenance]="
+                            unit.status === 'MAINTENANCE'
+                          "
+                          [class.hotel-rooms-manager__status-dot--inactive]="
+                            unit.status === 'INACTIVE'
+                          "
+                        ></span>
+                        <span hlmBadge variant="secondary">
+                          {{ unitStatusLabels[unit.status] }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <p class="text-muted-foreground mt-3 text-sm">
+                      {{ unit.floor === null ? 'Sin piso' : 'Piso ' + unit.floor }}
+                    </p>
+
+                    <div class="mt-4 flex flex-wrap gap-2">
+                      <button
+                        hlmBtn
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        (click)="openEditUnit(unit)"
+                      >
+                        Editar
+                      </button>
+                      <hlm-alert-dialog>
+                        <button
+                          hlmBtn
+                          hlmAlertDialogTrigger
+                          type="button"
+                          variant="destructive"
+                          size="sm"
+                        >
+                          Eliminar
+                        </button>
+                        <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+                          <hlm-alert-dialog-header>
+                            <h2 hlmAlertDialogTitle>¿Eliminar habitación?</h2>
+                            <p hlmAlertDialogDescription>
+                              Se eliminará la habitación {{ unit.roomNumber }}. Esta acción no se
+                              puede deshacer.
+                            </p>
+                          </hlm-alert-dialog-header>
+                          <hlm-alert-dialog-footer>
+                            <button hlmAlertDialogCancel>Cancelar</button>
+                            <button
+                              hlmAlertDialogAction
+                              brnDialogClose
+                              variant="destructive"
+                              (click)="deleteUnit(unit)"
+                            >
+                              Eliminar
+                            </button>
+                          </hlm-alert-dialog-footer>
+                        </hlm-alert-dialog-content>
+                      </hlm-alert-dialog>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @case ('availability') {
+          <div class="space-y-5">
+            <form
+              class="space-y-3"
+              [formGroup]="availabilityForm"
+              (ngSubmit)="checkAvailability()"
+              novalidate
+            >
+              <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:items-end">
+                <hlm-field>
+                  <label hlmFieldLabel for="availability-checkin">Entrada</label>
+                  <input
+                    hlmInput
+                    id="availability-checkin"
+                    type="date"
+                    formControlName="checkIn"
+                  />
+                  <hlm-field-error validator="required">
+                    Selecciona la fecha de entrada.
+                  </hlm-field-error>
+                </hlm-field>
+                <hlm-field>
+                  <label hlmFieldLabel for="availability-checkout">Salida</label>
+                  <input
+                    hlmInput
+                    id="availability-checkout"
+                    type="date"
+                    formControlName="checkOut"
+                  />
+                  <hlm-field-error validator="required">
+                    Selecciona la fecha de salida.
+                  </hlm-field-error>
+                </hlm-field>
+                <hlm-field>
+                  <label hlmFieldLabel for="availability-guests">Huéspedes</label>
+                  <input
+                    hlmInput
+                    id="availability-guests"
+                    type="number"
+                    min="1"
+                    step="1"
+                    formControlName="guests"
+                  />
+                  <hlm-field-error validator="required">Indica los huéspedes.</hlm-field-error>
+                  <hlm-field-error validator="min">Debe ser al menos 1.</hlm-field-error>
+                  <hlm-field-error validator="pattern">
+                    Debe ser un número entero.
+                  </hlm-field-error>
+                </hlm-field>
+                <button hlmBtn type="submit" [disabled]="availabilityLoading()">
+                  @if (availabilityLoading()) {
+                    <hlm-spinner aria-label="Consultando disponibilidad" />
+                    Consultando...
+                  } @else {
+                    Consultar disponibilidad
+                  }
+                </button>
+              </div>
+
+              @if (
+                availabilityForm.hasError('dateRange') &&
+                (availabilityForm.dirty || availabilityForm.touched)
+              ) {
+                <p class="text-destructive text-sm" role="alert">
+                  La fecha de salida debe ser posterior a la fecha de entrada.
+                </p>
+              }
+            </form>
+
+            @if (availabilityError()) {
+              <div hlmAlert variant="destructive">
+                <h3 hlmAlertTitle>No se pudo consultar la disponibilidad</h3>
+                <p hlmAlertDescription>{{ availabilityError() }}</p>
+              </div>
+            } @else if (availabilityResult(); as result) {
+              @if (result.roomTypes.length === 0) {
+                <hlm-empty>
+                  <hlm-empty-header>
+                    <h3 hlmEmptyTitle>Sin disponibilidad</h3>
+                    <p hlmEmptyDescription>
+                      No hay tipos activos que cumplan la capacidad para esas fechas.
+                    </p>
+                  </hlm-empty-header>
+                </hlm-empty>
+              } @else {
+                <div class="space-y-3">
+                  <p class="text-muted-foreground text-sm">
+                    {{ result.checkIn }} → {{ result.checkOut }} ·
+                    {{ result.guests }} {{ result.guests === 1 ? 'huésped' : 'huéspedes' }} ·
+                    {{ result.roomTypes.length }}
+                    {{ result.roomTypes.length === 1 ? 'tipo' : 'tipos' }}
+                  </p>
+                  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    @for (type of result.roomTypes; track type.roomTypeId) {
+                      <article
+                        class="hotel-rooms-manager__availability-card rounded-xl border bg-background p-4"
+                        [attr.data-availability-type]="type.name"
+                      >
+                        <div class="flex items-start justify-between gap-3">
+                          <div class="min-w-0">
+                            <h3 class="truncate font-semibold">{{ type.name }}</h3>
+                            <p class="text-muted-foreground text-sm">
+                              Hasta {{ type.capacity }} huéspedes
+                            </p>
+                          </div>
+                          <span hlmBadge variant="secondary">
+                            {{ type.availableUnits }}
+                            {{ type.availableUnits === 1 ? 'disponible' : 'disponibles' }}
+                          </span>
+                        </div>
+                        <p class="text-muted-foreground mt-3 text-sm">
+                          {{ formatPrice(type.basePrice, type.currency) }} por noche
+                        </p>
+                      </article>
+                    }
+                  </div>
+                </div>
+              }
+            } @else {
+              <p class="text-muted-foreground text-sm">
+                Selecciona un rango de fechas y huéspedes para consultar la disponibilidad
+                operativa. Sin reservas, el resultado es informativo.
+              </p>
+            }
+          </div>
+        }
+      }
+    }
+  </div>
+</section>

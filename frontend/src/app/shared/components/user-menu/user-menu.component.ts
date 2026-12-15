@@ -1,13 +1,13 @@
 import { CdkMenuModule } from '@angular/cdk/menu';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { RouterLink, RouterLinkActive } from '@angular/router';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { AuthStore } from '../../../core/auth/auth.store';
 import { AuthService } from '../../../core/auth/services/auth.service';
 
 @Component({
   selector: 'app-user-menu',
-  imports: [CdkMenuModule, RouterLink, HlmBadgeImports],
+  imports: [CdkMenuModule, RouterLink, RouterLinkActive, HlmBadgeImports],
   templateUrl: './user-menu.component.html',
   styleUrl: './user-menu.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

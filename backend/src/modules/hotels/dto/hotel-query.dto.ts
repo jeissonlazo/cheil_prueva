@@ -1,9 +1,21 @@
 import { Transform, Type, type TransformFnParams } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { HotelStatus } from '../../../generated/prisma/enums.js';
 
 const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
+
+export type HotelSortField = 'name' | 'city' | 'createdAt';
+export type HotelSortOrder = 'asc' | 'desc';
 
 export class HotelQueryDto {
   /** Búsqueda parcial por nombre (sin distinguir mayúsculas). */
@@ -12,6 +24,27 @@ export class HotelQueryDto {
   @IsString({ message: 'search debe ser texto' })
   @MaxLength(150, { message: 'search no puede superar 150 caracteres' })
   search?: string;
+
+  /** Búsqueda parcial por ciudad (sin distinguir mayúsculas). */
+  @Transform(trim)
+  @IsOptional()
+  @IsString({ message: 'city debe ser texto' })
+  @MaxLength(100, { message: 'city no puede superar 100 caracteres' })
+  city?: string;
+
+  /** Campo de ordenamiento. Por defecto: name. */
+  @IsOptional()
+  @IsIn(['name', 'city', 'createdAt'], {
+    message: 'sortBy debe ser name, city o createdAt',
+  })
+  sortBy?: HotelSortField;
+
+  /** Dirección del ordenamiento. Por defecto: asc. */
+  @IsOptional()
+  @IsIn(['asc', 'desc'], {
+    message: 'sortOrder debe ser asc o desc',
+  })
+  sortOrder?: HotelSortOrder;
 
   /** Filtro por estado: solo disponible para administradores. */
   @IsOptional()

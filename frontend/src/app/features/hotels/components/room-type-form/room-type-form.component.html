@@ -1,0 +1,135 @@
+<form class="room-type-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="space-y-1">
+    <h2 class="text-lg font-semibold">
+      {{ editing ? 'Editar tipo de habitación' : 'Nuevo tipo de habitación' }}
+    </h2>
+    <p class="text-muted-foreground text-sm">
+      Define capacidad, precio y estado del tipo comercial.
+    </p>
+  </div>
+
+  @if (errorMessage()) {
+    <div hlmAlert variant="destructive">
+      <h3 hlmAlertTitle>No se pudo guardar</h3>
+      <p hlmAlertDescription>{{ errorMessage() }}</p>
+    </div>
+  }
+
+  <hlm-field>
+    <label hlmFieldLabel for="room-type-name">Nombre</label>
+    <input
+      hlmInput
+      id="room-type-name"
+      type="text"
+      formControlName="name"
+      autocomplete="off"
+      placeholder="Ej. Suite"
+    />
+    <hlm-field-error validator="required">El nombre es obligatorio.</hlm-field-error>
+    <hlm-field-error validator="maxlength">
+      El nombre no puede superar 100 caracteres.
+    </hlm-field-error>
+  </hlm-field>
+
+  <hlm-field>
+    <label hlmFieldLabel for="room-type-description">Descripción</label>
+    <textarea
+      hlmTextarea
+      id="room-type-description"
+      rows="3"
+      formControlName="description"
+      placeholder="Descripción opcional"
+    ></textarea>
+    <hlm-field-error validator="maxlength">
+      La descripción no puede superar 2000 caracteres.
+    </hlm-field-error>
+  </hlm-field>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <hlm-field>
+      <label hlmFieldLabel for="room-type-capacity">Capacidad (huéspedes)</label>
+      <input
+        hlmInput
+        id="room-type-capacity"
+        type="number"
+        min="1"
+        step="1"
+        formControlName="capacity"
+      />
+      <hlm-field-error validator="required">La capacidad es obligatoria.</hlm-field-error>
+      <hlm-field-error validator="min">Debe ser al menos 1.</hlm-field-error>
+      <hlm-field-error validator="pattern">Debe ser un número entero.</hlm-field-error>
+    </hlm-field>
+
+    <hlm-field>
+      <label hlmFieldLabel for="room-type-bed-configuration">Camas</label>
+      <input
+        hlmInput
+        id="room-type-bed-configuration"
+        type="text"
+        formControlName="bedConfiguration"
+        placeholder="1 cama doble"
+      />
+      <hlm-field-error validator="maxlength">
+        No puede superar 150 caracteres.
+      </hlm-field-error>
+    </hlm-field>
+  </div>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <hlm-field>
+      <label hlmFieldLabel for="room-type-base-price">Precio base por noche</label>
+      <input
+        hlmInput
+        id="room-type-base-price"
+        type="number"
+        min="0"
+        step="0.01"
+        formControlName="basePrice"
+      />
+      <hlm-field-error validator="required">El precio es obligatorio.</hlm-field-error>
+      <hlm-field-error validator="min">No puede ser negativo.</hlm-field-error>
+      <hlm-field-error validator="pattern">Usa máximo 2 decimales.</hlm-field-error>
+    </hlm-field>
+
+    <hlm-field>
+      <label hlmFieldLabel for="room-type-currency">Moneda</label>
+      <input
+        hlmInput
+        id="room-type-currency"
+        type="text"
+        maxlength="3"
+        formControlName="currency"
+        class="uppercase"
+        placeholder="COP"
+      />
+      <hlm-field-error validator="required">La moneda es obligatoria.</hlm-field-error>
+      <hlm-field-error validator="pattern">
+        Usa un código de 3 letras (ISO 4217).
+      </hlm-field-error>
+    </hlm-field>
+  </div>
+
+  <hlm-field>
+    <label hlmFieldLabel for="room-type-status">Estado</label>
+    <hlm-native-select selectId="room-type-status" formControlName="status">
+      <option hlmNativeSelectOption value="ACTIVE">Activo</option>
+      <option hlmNativeSelectOption value="INACTIVE">Inactivo</option>
+    </hlm-native-select>
+    <p class="text-muted-foreground text-xs">
+      Los tipos inactivos no aparecen en el catálogo público ni en disponibilidad.
+    </p>
+  </hlm-field>
+
+  <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button hlmBtn type="button" variant="outline" (click)="cancel()">Cancelar</button>
+    <button hlmBtn type="submit" [disabled]="saving()">
+      @if (saving()) {
+        <hlm-spinner aria-label="Guardando tipo de habitación" />
+        Guardando...
+      } @else {
+        Guardar
+      }
+    </button>
+  </div>
+</form>

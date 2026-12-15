@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { HotelStatus } from '../../generated/prisma/enums.js';
 import { CloudinaryService } from '../hotel-photos/cloudinary.service.js';
 import type { CreateHotelDto } from './dto/create-hotel.dto.js';
@@ -54,9 +55,13 @@ export class HotelsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
     const search = query.search?.trim();
+    const city = query.city?.trim();
+    const sortBy = query.sortBy ?? 'name';
+    const sortOrder = query.sortOrder ?? 'asc';
 
     const where = {
       ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
+      ...(city ? { city: { contains: city, mode: 'insensitive' as const } } : {}),
       ...(isAdmin
         ? query.status
           ? { status: query.status }
@@ -64,10 +69,24 @@ export class HotelsService {
         : { status: HotelStatus.ACTIVE }),
     };
 
+    const orderBy: Prisma.HotelOrderByWithRelationInput[] =
+      sortBy === 'city'
+        ? [{ city: sortOrder }, { id: 'asc' }]
+        : sortBy === 'createdAt'
+          ? [{ createdAt: sortOrder }, { id: 'asc' }]
+          : [{ name: sortOrder }, { id: 'asc' }];
+
     const [hotels, totalItems] = await this.prisma.$transaction([
       this.prisma.hotel.findMany({
         where,
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        include: {
+          photos: {
+            select: { url: true },
+            orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+            take: 1,
+          },
+        },
+        orderBy,
         skip: (page - 1) * limit,
         take: limit,
       }),
@@ -86,13 +105,46 @@ export class HotelsService {
   }
 
   async findOne(id: string, isAdmin: boolean): Promise<HotelResponseDto> {
-    const hotel = await this.prisma.hotel.findUnique({ where: { id } });
+    const hotel = await this.prisma.hotel.findUnique({
+      where: { id },
+      include: {
+        photos: {
+          select: { url: true },
+          orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+          take: 1,
+        },
+      },
+    });
 
     if (!hotel || (!isAdmin && hotel.status !== HotelStatus.ACTIVE)) {
       throw new NotFoundException('Hotel no encontrado');
     }
 
     return toHotelResponse(hotel);
+  }
+
+  /** Ciudades distintas de los hoteles activos, para el filtro público del catálogo. */
+  async findCities(): Promise<string[]> {
+    const hotels = await this.prisma.hotel.findMany({
+      where: { status: HotelStatus.ACTIVE },
+      select: { city: true },
+    });
+
+    const uniqueCities = new Map<string, string>();
+    for (const hotel of hotels) {
+      const city = hotel.city.trim();
+      if (!city) {
+        continue;
+      }
+      const key = city.toLocaleLowerCase('es');
+      if (!uniqueCities.has(key)) {
+        uniqueCities.set(key, city);
+      }
+    }
+
+    return [...uniqueCities.values()].sort((a, b) =>
+      a.localeCompare(b, 'es', { sensitivity: 'base' }),
+    );
   }
 
   async update(id: string, dto: UpdateHotelDto): Promise<HotelResponseDto> {

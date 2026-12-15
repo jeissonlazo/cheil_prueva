@@ -200,6 +200,13 @@ frontend/src/app/
 
 > `RoomUnit.hotelId` se mantiene (además de `roomTypeId`) para poder aplicar la restricción `UNIQUE (hotelId, roomNumber)` en PostgreSQL; el servicio valida que `roomTypeId` pertenezca a ese hotel.
 
+> **Actualización Fase 4 (implementada):** el modelo final difiere de la tabla anterior en estos puntos:
+> - `RoomType.status` (`ACTIVE`/`INACTIVE`) reemplaza a `isActive`; `name` es único por hotel y se añadieron `CHECK` de capacidad y precio.
+> - `RoomUnit.status` usa `AVAILABLE`/`MAINTENANCE`/`INACTIVE`; se añadió `floor` opcional; se mantiene `hotelId` y `UNIQUE(hotelId, roomNumber)`.
+> - `Reservation` sigue sin crearse. La disponibilidad es informativa y el solapamiento `[checkIn, checkOut)` está aislado en `ReservationAvailabilityProvider` (proveedor vacío) para conectarlo cuando existan reservas.
+> - Los endpoints de habitaciones se exponen bajo `/api/v1/hotels/:hotelId/...` (GET público de tipos/disponibilidad y mutaciones ADMIN), no bajo `/api/v1/admin/...`.
+> - Eliminar un tipo con unidades devuelve `409`. `checkIn` no anterior a hoy se valida con la fecha local del servidor mientras `Hotel` no tenga `timezone`.
+
 ### 6.2 Propuesta de `schema.prisma`
 
 ```prisma

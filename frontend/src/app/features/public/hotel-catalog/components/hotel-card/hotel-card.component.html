@@ -1,0 +1,45 @@
+<article class="hotel-card group flex h-full flex-col overflow-hidden rounded-xl border bg-background shadow-sm transition-shadow hover:shadow-md">
+  <a
+    [routerLink]="['/hotels', hotel().id]"
+    class="hotel-card__cover block"
+    [attr.aria-label]="'Ver detalle de ' + hotel().name"
+  >
+    @if (hotel().primaryPhotoUrl) {
+      <img
+        class="hotel-card__image"
+        [src]="hotel().primaryPhotoUrl"
+        [alt]="'Fotografía de ' + hotel().name"
+        loading="lazy"
+      />
+    } @else {
+      <div class="hotel-card__placeholder" aria-hidden="true">
+        <span class="hotel-card__placeholder-mark">
+          {{ hotel().name.charAt(0).toUpperCase() }}
+        </span>
+        <span class="hotel-card__placeholder-text">NTS Hoteles</span>
+      </div>
+    }
+  </a>
+
+  <div class="flex flex-1 flex-col gap-4 p-5">
+    <div class="space-y-2">
+      <div class="flex items-start justify-between gap-3">
+        <h3 class="text-lg font-semibold tracking-tight">{{ hotel().name }}</h3>
+        @if (hotel().rating !== null) {
+          <span hlmBadge variant="secondary">{{ hotel().rating }} / 5</span>
+        }
+      </div>
+      <p class="text-muted-foreground text-sm">{{ hotel().city }}, {{ hotel().country }}</p>
+      @if (hotel().description) {
+        <p class="text-muted-foreground line-clamp-3 text-sm">{{ hotel().description }}</p>
+      }
+    </div>
+
+    <div class="mt-auto flex items-center justify-between gap-3">
+      <span class="text-muted-foreground text-xs">
+        {{ hotel().reviewCount > 0 ? hotel().reviewCount + ' reseñas' : 'Sin reseñas' }}
+      </span>
+      <a hlmBtn size="sm" [routerLink]="['/hotels', hotel().id]">Ver detalle</a>
+    </div>
+  </div>
+</article>

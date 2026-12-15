@@ -1,0 +1,46 @@
+.hotel-card {
+  &__cover {
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    background-color: var(--muted);
+  }
+
+  &__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 300ms ease;
+
+    .hotel-card__cover:hover & {
+      transform: scale(1.03);
+    }
+  }
+
+  &__placeholder {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    color: var(--primary-foreground);
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklch, var(--primary) 85%, black),
+      color-mix(in oklch, var(--primary) 55%, black)
+    );
+  }
+
+  &__placeholder-mark {
+    font-size: 1.75rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  &__placeholder-text {
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.8;
+  }
+}

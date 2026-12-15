@@ -26,6 +26,15 @@ export class HotelsService {
     if (filter.search?.trim()) {
       params = params.set('search', filter.search.trim());
     }
+    if (filter.city?.trim()) {
+      params = params.set('city', filter.city.trim());
+    }
+    if (filter.sortBy) {
+      params = params.set('sortBy', filter.sortBy);
+    }
+    if (filter.sortOrder) {
+      params = params.set('sortOrder', filter.sortOrder);
+    }
     if (filter.status) {
       params = params.set('status', filter.status);
     }
@@ -41,6 +50,11 @@ export class HotelsService {
 
   getById(id: string): Observable<Hotel> {
     return this.http.get<Hotel>(`${this.baseUrl}/${id}`);
+  }
+
+  /** Ciudades con hoteles activos, para el filtro del catálogo público. */
+  listCities(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.baseUrl}/cities`);
   }
 
   create(payload: CreateHotelRequest): Observable<Hotel> {

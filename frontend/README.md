@@ -101,9 +101,25 @@ Se usa `sessionStorage` (clave `nts.auth.session`) para que la sesión sobreviva
 - Consulta pública `GET /api/v1/hotels/:id/photos` (solo hoteles activos); el ADMIN puede ver cualquier hotel.
 - Requiere `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` válidos en `backend/.env`. Si Cloudinary rechaza credenciales, la subida queda en error en el gestor sin perder la selección.
 
+## Habitaciones (Fase 4)
+
+- `HotelRoomsManager` integrado en `/admin/hotels/:id/edit`: resumen (tipos activos, unidades totales, disponibles y mantenimiento), pestañas **Tipos / Unidades / Disponibilidad**, búsqueda y filtros, tarjetas, formularios en diálogos Spartan y notificaciones Sonner.
+- `RoomsService` y modelos `room-type`, `room-unit` y `room-availability`; formularios `RoomTypeFormComponent` y `RoomUnitFormComponent`.
+- `RoomType`: nombre único por hotel, capacidad > 0, precio ≥ 0, moneda ISO 4217 y estado `ACTIVE`/`INACTIVE`. `RoomUnit`: número único por hotel, piso opcional y estado `AVAILABLE`/`MAINTENANCE`/`INACTIVE`; `AVAILABLE` es estado operativo, no disponibilidad por fechas.
+- Endpoints públicos: `GET /api/v1/hotels/:id/room-types` y `GET /api/v1/hotels/:id/availability?checkIn=&checkOut=&guests=`. CRUD de tipos y unidades solo `ADMIN` bajo `/api/v1/hotels/:id/room-types` y `/api/v1/hotels/:id/room-units`. Eliminar un tipo con unidades devuelve `409`.
+- Disponibilidad v1 informativa: cuenta unidades `AVAILABLE` de tipos `ACTIVE` con capacidad suficiente; `checkIn < checkOut`, `checkOut` posterior, `checkIn` no anterior a hoy (fecha local del servidor hasta que `Hotel` tenga `timezone`) y `guests >= 1`.
+- El solapamiento de intervalos `[checkIn, checkOut)` está implementado y probado mediante `ReservationAvailabilityProvider` (proveedor vacío en v1, sin tabla `Reservation`). Al incorporar reservas solo se conecta el proveedor.
+
 ## Recuperación de contraseña
 
 - Enlace **¿Olvidaste tu contraseña?** en `/login`.
 - `/forgot-password`: paso 1 solicita el correo; paso 2 valida el código de 5 dígitos enviado por Resend y permite reenviarlo (espera de 60 s).
 - `/reset-password`: define la nueva contraseña (8–72 caracteres y confirmación) y, al terminar, vuelve a `/login` con un aviso de éxito.
 - El email y el código verificado se conservan solo en memoria (`PasswordResetStore`); el código no viaja en la URL. `/reset-password` redirige a `/forgot-password` si no hay un código verificado.
+
+## Navbar y navegación
+
+- `NavbarComponent` y `UserMenuComponent` viven en `src/app/shared/components/` y se muestran dentro del shell (`src/app/core/layout/app-shell.component.ts`) para las rutas de la aplicación. Las pantallas de autenticación (`/login`, `/register`, `/forgot-password`, `/reset-password`) quedan fuera del shell y no muestran navbar.
+- Sin sesión: enlaces **Iniciar sesión** y **Crear cuenta**.
+- Con sesión: menú desplegable con iniciales, nombre, correo y rol; opciones **Inicio** y **Cerrar sesión**.
+- Usuarios `ADMIN`: además ven **Panel** y el botón **Gestión de hoteles** (`/admin/hotels`) en la barra superior (escritorio) y en el menú desplegable (móvil y escritorio).

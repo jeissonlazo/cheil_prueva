@@ -1,8 +1,14 @@
 import type { HotelStatus } from './hotel.model';
 
+export type HotelSortField = 'name' | 'city' | 'createdAt';
+export type HotelSortOrder = 'asc' | 'desc';
+
 /** Parámetros aceptados por `GET /api/v1/hotels`. */
 export interface HotelFilter {
   search?: string;
+  city?: string;
+  sortBy?: HotelSortField;
+  sortOrder?: HotelSortOrder;
   status?: HotelStatus;
   page?: number;
   limit?: number;

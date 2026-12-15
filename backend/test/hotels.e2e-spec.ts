@@ -125,6 +125,11 @@ describe('Hotels (e2e)', () => {
     expect(created.status).toBe(201);
     const id = created.body.id as string;
     expect(created.body.status).toBe('INACTIVE');
+    expect(created.body).toMatchObject({
+      rating: null,
+      reviewCount: 0,
+      primaryPhotoUrl: null,
+    });
 
     // Detalle: oculto al público, visible para ADMIN.
     await request(app.getHttpServer()).get(`/api/v1/hotels/${id}`).expect(404);
@@ -184,10 +189,124 @@ describe('Hotels (e2e)', () => {
     ).toBe(true);
   });
 
+  it('filtra por ciudad, ordena resultados y expone ciudades activas', async () => {
+    const activeB = await createHotel({
+      name: `QA Ciudad B ${unique}`,
+      city: `Zona QA ${unique}`,
+    });
+    expect(activeB.status).toBe(201);
+    const activeA = await createHotel({
+      name: `QA Ciudad A ${unique}`,
+      city: `Alamo QA ${unique}`,
+    });
+    expect(activeA.status).toBe(201);
+    const inactive = await createHotel({
+      name: `QA Ciudad C ${unique}`,
+      city: `Oculta QA ${unique}`,
+      status: 'INACTIVE',
+    });
+    expect(inactive.status).toBe(201);
+
+    const byCity = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query({ city: `  zona qa ${unique}  `, limit: 50 })
+      .expect(200);
+    expect(byCity.body.items.some((hotel: { id: string }) => hotel.id === activeB.body.id)).toBe(
+      true,
+    );
+    expect(byCity.body.items.some((hotel: { id: string }) => hotel.id === inactive.body.id)).toBe(
+      false,
+    );
+
+    const sortedDesc = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query({
+        search: 'QA Ciudad',
+        sortBy: 'name',
+        sortOrder: 'desc',
+        limit: 50,
+      })
+      .expect(200);
+    const sortedIds = sortedDesc.body.items.map((hotel: { id: string }) => hotel.id);
+    expect(sortedIds).toEqual([activeB.body.id, activeA.body.id]);
+
+    const sortedByCity = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query({
+        search: 'QA Ciudad',
+        sortBy: 'city',
+        sortOrder: 'asc',
+        limit: 50,
+      })
+      .expect(200);
+    expect(sortedByCity.body.items.map((hotel: { id: string }) => hotel.id)).toEqual([
+      activeA.body.id,
+      activeB.body.id,
+    ]);
+
+    const cities = await request(app.getHttpServer())
+      .get('/api/v1/hotels/cities')
+      .expect(200);
+    expect(cities.body).toContain(`Zona QA ${unique}`);
+    expect(cities.body).toContain(`Alamo QA ${unique}`);
+    expect(cities.body).not.toContain(`Oculta QA ${unique}`);
+  });
+
+  it('expone portada, calificación y número de reseñas en listado y detalle', async () => {
+    const created = await createHotel({
+      name: `QA Portada ${unique}`,
+      city: `Portada QA ${unique}`,
+    });
+    expect(created.status).toBe(201);
+    const hotelId = created.body.id as string;
+
+    const primaryUrl = `https://res.cloudinary.com/demo/image/upload/portada-${unique}.jpg`;
+    await prisma.hotelPhoto.create({
+      data: {
+        hotelId,
+        publicId: `qa-cover-${unique}-no-principal`,
+        url: `https://res.cloudinary.com/demo/image/upload/portada-${unique}-secundaria.jpg`,
+        isPrimary: false,
+        sortOrder: 0,
+      },
+    });
+    await prisma.hotelPhoto.create({
+      data: {
+        hotelId,
+        publicId: `qa-cover-${unique}-principal`,
+        url: primaryUrl,
+        isPrimary: true,
+        sortOrder: 5,
+      },
+    });
+
+    const list = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query({ search: `QA Portada ${unique}`, limit: 50 })
+      .expect(200);
+    expect(list.body.items[0]).toMatchObject({
+      id: hotelId,
+      primaryPhotoUrl: primaryUrl,
+      rating: null,
+      reviewCount: 0,
+    });
+
+    const detail = await request(app.getHttpServer())
+      .get(`/api/v1/hotels/${hotelId}`)
+      .expect(200);
+    expect(detail.body).toMatchObject({
+      primaryPhotoUrl: primaryUrl,
+      rating: null,
+      reviewCount: 0,
+    });
+  });
+
   it('rechaza parámetros inválidos e ids inválidos', async () => {
     await request(app.getHttpServer()).get('/api/v1/hotels?limit=1000').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?page=0').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?status=OTRO').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?sortBy=rating').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?sortOrder=up').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels/no-es-uuid').expect(400);
   });
 

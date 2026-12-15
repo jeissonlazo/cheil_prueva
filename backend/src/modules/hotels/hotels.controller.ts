@@ -37,6 +37,12 @@ export class HotelsController {
   }
 
   @Public()
+  @Get('cities')
+  findCities(): Promise<string[]> {
+    return this.hotelsService.findCities();
+  }
+
+  @Public()
   @Get(':id')
   findOne(
     @Param('id', ParseUUIDPipe) id: string,

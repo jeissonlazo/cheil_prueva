@@ -22,6 +22,9 @@ const hotel: Hotel = {
   city: 'Bogotá',
   country: 'Colombia',
   status: 'ACTIVE',
+  rating: null,
+  reviewCount: 0,
+  primaryPhotoUrl: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
