@@ -73,6 +73,50 @@ describe('AuthService', () => {
     expect(store.isAdmin()).toBe(true);
   });
 
+  it('registra un usuario y guarda la sesión devuelta', () => {
+    const registeredUser: AuthenticatedUser = {
+      ...user,
+      id: 'nuevo-user-id',
+      email: 'nuevo@nts.local',
+      firstName: 'Nuevo',
+      lastName: 'Usuario',
+      role: 'USER',
+    };
+    const response: AuthResponse = {
+      accessToken: validToken,
+      tokenType: 'Bearer',
+      expiresIn: '15m',
+      user: registeredUser,
+    };
+    let received: AuthResponse | undefined;
+
+    service
+      .register({
+        email: 'nuevo@nts.local',
+        password: 'Password123!',
+        firstName: 'Nuevo',
+        lastName: 'Usuario',
+      })
+      .subscribe((result) => {
+        received = result;
+      });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/register`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      email: 'nuevo@nts.local',
+      password: 'Password123!',
+      firstName: 'Nuevo',
+      lastName: 'Usuario',
+    });
+    request.flush(response);
+
+    expect(received).toEqual(response);
+    expect(store.isAuthenticated()).toBe(true);
+    expect(store.user()?.role).toBe('USER');
+    expect(store.isAdmin()).toBe(false);
+  });
+
   it('consulta el usuario actual en /auth/me', () => {
     let received: AuthenticatedUser | undefined;
 

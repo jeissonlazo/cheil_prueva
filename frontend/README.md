@@ -62,7 +62,9 @@ For more information on using the Angular CLI, including detailed command refere
 
 - Contratos reales de NestJS en `src/app/core/auth/models/`:
   - `POST /api/v1/auth/login` → `{ accessToken, tokenType: "Bearer", expiresIn: "15m", user }`.
+  - `POST /api/v1/auth/register` → crea un usuario `USER` (el `role` no se acepta) y devuelve la misma sesión que el login.
   - `GET /api/v1/auth/me` → objeto `user` (`id`, `email`, `firstName`, `lastName`, `role`, `isActive`, `createdAt`, `updatedAt`).
+- Pantallas: `/login` y `/register` (sign up con auto-login), enlazadas entre sí y desde la landing.
 - `AuthService`: login, `getCurrentUser`, `restoreSession` y logout.
 - `AuthStore`: estado con signals (`user`, `accessToken`, `isAuthenticated`, `isAdmin`) y persistencia.
 - `authInterceptor`: añade `Authorization: Bearer` a las peticiones a la API y ante `401` limpia la sesión y redirige a `/login`.

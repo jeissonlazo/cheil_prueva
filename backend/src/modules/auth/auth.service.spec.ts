@@ -100,7 +100,15 @@ describe('AuthService', () => {
       expect(createArg.role).toBe(UserRole.USER);
       expect(createArg.passwordHash).not.toBe('Password123!');
       expect(await bcrypt.compare('Password123!', createArg.passwordHash)).toBe(true);
-      expect(result).not.toHaveProperty('passwordHash');
+      expect(result.accessToken).toBe('signed.jwt.token');
+      expect(result.tokenType).toBe('Bearer');
+      expect(result.expiresIn).toBe('15m');
+      expect(jwtService.signAsync).toHaveBeenCalledWith({
+        sub: '11111111-1111-4111-8111-111111111111',
+        role: UserRole.USER,
+      });
+      expect(result.user).not.toHaveProperty('passwordHash');
+      expect(result.user.role).toBe(UserRole.USER);
     });
 
     it('rechaza un correo ya registrado con 409', async () => {

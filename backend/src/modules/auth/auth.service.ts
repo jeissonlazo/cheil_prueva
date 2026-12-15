@@ -2,10 +2,10 @@ import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/co
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcrypt';
+import type { User } from '../../generated/prisma/client.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import { UsersService } from '../users/users.service.js';
-import type { PublicUser } from '../users/users.types.js';
-import type { LoginResult } from './auth.types.js';
+import type { AuthResult } from './auth.types.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 
@@ -19,8 +19,8 @@ export class AuthService {
     private readonly configService: ConfigService,
   ) {}
 
-  /** Registro público: siempre crea un usuario USER. */
-  async register(dto: RegisterDto): Promise<PublicUser> {
+  /** Registro público: siempre crea un usuario USER y devuelve la sesión. */
+  async register(dto: RegisterDto): Promise<AuthResult> {
     const email = dto.email.trim().toLowerCase();
     const existing = await this.usersService.findByEmail(email);
 
@@ -37,10 +37,10 @@ export class AuthService {
       role: UserRole.USER,
     });
 
-    return this.usersService.toPublicUser(user);
+    return this.buildAuthResult(user);
   }
 
-  async login(dto: LoginDto): Promise<LoginResult> {
+  async login(dto: LoginDto): Promise<AuthResult> {
     const email = dto.email.trim().toLowerCase();
     const user = await this.usersService.findByEmail(email);
 
@@ -56,6 +56,10 @@ export class AuthService {
       throw invalidCredentials();
     }
 
+    return this.buildAuthResult(user);
+  }
+
+  private async buildAuthResult(user: User): Promise<AuthResult> {
     const payload = { sub: user.id, role: user.role };
     const accessToken = await this.jwtService.signAsync(payload);
 

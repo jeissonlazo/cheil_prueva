@@ -7,8 +7,8 @@ export interface JwtPayload {
   role: UserRole;
 }
 
-/** Respuesta del login. */
-export interface LoginResult {
+/** Respuesta de autenticación (login y registro). */
+export interface AuthResult {
   accessToken: string;
   tokenType: 'Bearer';
   expiresIn: string;

@@ -23,6 +23,7 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
             </button>
           } @else {
             <a hlmBtn routerLink="/login">Iniciar sesión</a>
+            <a hlmBtn variant="outline" routerLink="/register">Crear cuenta</a>
           }
         </nav>
       </header>
@@ -60,6 +61,7 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
               </button>
             } @else {
               <a hlmBtn routerLink="/login">Iniciar sesión</a>
+              <a hlmBtn variant="outline" routerLink="/register">Crear cuenta</a>
             }
           </div>
         </div>

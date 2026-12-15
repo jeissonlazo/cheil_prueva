@@ -7,6 +7,7 @@ import { AuthStore } from '../auth.store';
 import type { AuthResponse } from '../models/auth-response.model';
 import type { AuthenticatedUser } from '../models/authenticated-user.model';
 import type { LoginRequest } from '../models/login-request.model';
+import type { RegisterRequest } from '../models/register-request.model';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -17,6 +18,21 @@ export class AuthService {
 
   login(credentials: LoginRequest): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.authUrl}/login`, credentials).pipe(
+      tap((response) => {
+        this.store.setSession({
+          accessToken: response.accessToken,
+          user: response.user,
+        });
+      }),
+    );
+  }
+
+  /**
+   * Registro público (siempre crea rol USER). El backend responde con la misma
+   * sesión que el login, así que el usuario queda autenticado al crear la cuenta.
+   */
+  register(payload: RegisterRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.authUrl}/register`, payload).pipe(
       tap((response) => {
         this.store.setSession({
           accessToken: response.accessToken,

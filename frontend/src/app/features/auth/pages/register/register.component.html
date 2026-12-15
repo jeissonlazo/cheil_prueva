@@ -1,0 +1,132 @@
+<main class="register flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-6">
+  <section hlmCard class="register__card">
+    <div hlmCardHeader>
+      <span hlmBadge variant="secondary" class="w-fit">NTS Hoteles</span>
+      <h1 hlmCardTitle class="text-2xl">Crear cuenta</h1>
+      <p hlmCardDescription>Regístrate para guardar tu información y acceder a tu cuenta.</p>
+    </div>
+
+    <div hlmCardContent>
+      @if (errorMessage()) {
+        <div hlmAlert variant="destructive" class="register__error">
+          <h2 hlmAlertTitle>No se pudo crear la cuenta</h2>
+          <p hlmAlertDescription>{{ errorMessage() }}</p>
+        </div>
+      }
+
+      <form class="register__form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+        <div class="grid gap-5 sm:grid-cols-2">
+          <hlm-field>
+            <label hlmFieldLabel for="firstName">Nombre</label>
+            <input
+              hlmInput
+              id="firstName"
+              type="text"
+              name="firstName"
+              formControlName="firstName"
+              autocomplete="given-name"
+              placeholder="Tu nombre"
+            />
+            <hlm-field-error validator="required">El nombre es obligatorio.</hlm-field-error>
+            <hlm-field-error validator="maxlength">
+              El nombre no puede superar 100 caracteres.
+            </hlm-field-error>
+          </hlm-field>
+
+          <hlm-field>
+            <label hlmFieldLabel for="lastName">Apellido</label>
+            <input
+              hlmInput
+              id="lastName"
+              type="text"
+              name="lastName"
+              formControlName="lastName"
+              autocomplete="family-name"
+              placeholder="Tu apellido"
+            />
+            <hlm-field-error validator="required">El apellido es obligatorio.</hlm-field-error>
+            <hlm-field-error validator="maxlength">
+              El apellido no puede superar 100 caracteres.
+            </hlm-field-error>
+          </hlm-field>
+        </div>
+
+        <hlm-field>
+          <label hlmFieldLabel for="email">Correo electrónico</label>
+          <input
+            hlmInput
+            id="email"
+            type="email"
+            name="email"
+            formControlName="email"
+            autocomplete="email"
+            placeholder="tu@correo.com"
+          />
+          <hlm-field-error validator="required">
+            El correo electrónico es obligatorio.
+          </hlm-field-error>
+          <hlm-field-error validator="email">
+            Ingresa un correo electrónico válido.
+          </hlm-field-error>
+          <hlm-field-error validator="maxlength">
+            El correo no puede superar 180 caracteres.
+          </hlm-field-error>
+          <hlm-field-error validator="emailTaken">
+            Este correo electrónico ya está registrado.
+          </hlm-field-error>
+        </hlm-field>
+
+        <hlm-field>
+          <label hlmFieldLabel for="password">Contraseña</label>
+          <input
+            hlmInput
+            id="password"
+            type="password"
+            name="password"
+            formControlName="password"
+            autocomplete="new-password"
+            placeholder="Mínimo 8 caracteres"
+          />
+          <hlm-field-error validator="required">La contraseña es obligatoria.</hlm-field-error>
+          <hlm-field-error validator="minlength">
+            La contraseña debe tener al menos 8 caracteres.
+          </hlm-field-error>
+          <hlm-field-error validator="maxlength">
+            La contraseña no puede superar 72 caracteres.
+          </hlm-field-error>
+        </hlm-field>
+
+        <hlm-field>
+          <label hlmFieldLabel for="confirmPassword">Confirmar contraseña</label>
+          <input
+            hlmInput
+            id="confirmPassword"
+            type="password"
+            name="confirmPassword"
+            formControlName="confirmPassword"
+            autocomplete="new-password"
+            placeholder="Repite tu contraseña"
+          />
+          <hlm-field-error validator="required">Confirma tu contraseña.</hlm-field-error>
+          <hlm-field-error validator="passwordMismatch">
+            Las contraseñas no coinciden.
+          </hlm-field-error>
+        </hlm-field>
+
+        <button hlmBtn type="submit" class="w-full" [disabled]="isSubmitting()">
+          @if (isSubmitting()) {
+            <hlm-spinner aria-label="Creando cuenta" />
+            Creando cuenta...
+          } @else {
+            Crear cuenta
+          }
+        </button>
+      </form>
+    </div>
+
+    <div hlmCardFooter class="flex flex-col gap-2 sm:flex-row sm:justify-between">
+      <a hlmBtn variant="link" routerLink="/">Volver al inicio</a>
+      <a hlmBtn variant="link" routerLink="/login">¿Ya tienes cuenta? Inicia sesión</a>
+    </div>
+  </section>
+</main>
