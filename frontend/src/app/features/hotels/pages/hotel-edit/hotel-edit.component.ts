@@ -12,6 +12,7 @@ import {
   HotelFormComponent,
   type HotelFormValue,
 } from '../../components/hotel-form/hotel-form.component';
+import { HotelPhotoManagerComponent } from '../../components/hotel-photo-manager/hotel-photo-manager.component';
 import type { Hotel } from '../../models/hotel.model';
 import { HotelsService } from '../../services/hotels.service';
 
@@ -24,10 +25,11 @@ import { HotelsService } from '../../services/hotels.service';
     HlmCardImports,
     HlmSkeletonImports,
     HotelFormComponent,
+    HotelPhotoManagerComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="min-h-screen bg-muted/30 p-4 sm:p-8">
+    <main class="p-4 sm:p-8">
       <div class="mx-auto max-w-3xl space-y-6">
         <header class="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -73,6 +75,10 @@ import { HotelsService } from '../../services/hotels.service';
             }
           </div>
         </section>
+
+        @if (hotel(); as currentHotel) {
+          <app-hotel-photo-manager [hotelId]="currentHotel.id" />
+        }
       </div>
     </main>
   `,

@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../database/prisma.service.js';
 import { HotelStatus } from '../../generated/prisma/enums.js';
+import type { CloudinaryService } from '../hotel-photos/cloudinary.service.js';
 import { HotelsService } from './hotels.service.js';
 
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
@@ -44,7 +45,13 @@ describe('HotelsService', () => {
       update: ReturnType<typeof vi.fn>;
       delete: ReturnType<typeof vi.fn>;
     };
+    hotelPhoto: {
+      findMany: ReturnType<typeof vi.fn>;
+    };
     $transaction: ReturnType<typeof vi.fn>;
+  };
+  let cloudinary: {
+    deleteImages: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -57,12 +64,19 @@ describe('HotelsService', () => {
         update: vi.fn(),
         delete: vi.fn(),
       },
+      hotelPhoto: {
+        findMany: vi.fn().mockResolvedValue([]),
+      },
       $transaction: vi.fn(),
     };
     prisma.$transaction.mockImplementation((operations: Promise<unknown>[]) =>
       Promise.all(operations),
     );
-    service = new HotelsService(prisma as unknown as PrismaService);
+    cloudinary = { deleteImages: vi.fn().mockResolvedValue(undefined) };
+    service = new HotelsService(
+      prisma as unknown as PrismaService,
+      cloudinary as unknown as CloudinaryService,
+    );
   });
 
   describe('create', () => {
@@ -248,11 +262,28 @@ describe('HotelsService', () => {
   });
 
   describe('remove', () => {
-    it('elimina el hotel existente', async () => {
+    it('elimina el hotel existente y sus fotos de Cloudinary', async () => {
+      prisma.hotel.findUnique.mockResolvedValue(makeHotel());
+      prisma.hotelPhoto.findMany.mockResolvedValue([
+        { publicId: 'nts-hotels/id/foto-1' },
+        { publicId: 'nts-hotels/id/foto-2' },
+      ]);
+
+      await service.remove('id');
+
+      expect(cloudinary.deleteImages).toHaveBeenCalledWith([
+        'nts-hotels/id/foto-1',
+        'nts-hotels/id/foto-2',
+      ]);
+      expect(prisma.hotel.delete).toHaveBeenCalledWith({ where: { id: 'id' } });
+    });
+
+    it('no llama a Cloudinary si el hotel no tiene fotos', async () => {
       prisma.hotel.findUnique.mockResolvedValue(makeHotel());
 
       await service.remove('id');
 
+      expect(cloudinary.deleteImages).not.toHaveBeenCalled();
       expect(prisma.hotel.delete).toHaveBeenCalledWith({ where: { id: 'id' } });
     });
 
@@ -260,6 +291,7 @@ describe('HotelsService', () => {
       prisma.hotel.findUnique.mockResolvedValue(null);
 
       await expect(service.remove('id')).rejects.toBeInstanceOf(NotFoundException);
+      expect(prisma.hotelPhoto.findMany).not.toHaveBeenCalled();
       expect(prisma.hotel.delete).not.toHaveBeenCalled();
     });
   });

@@ -92,3 +92,18 @@ Se usa `sessionStorage` (clave `nts.auth.session`) para que la sesión sobreviva
 - El listado consume `GET /api/v1/hotels?search=&status=&page=&limit=`. Con sesión `ADMIN` el backend incluye inactivos y admite el filtro de estado; sin sesión solo devuelve `ACTIVE` (el filtro `INACTIVE` público responde `400`).
 - Estados: loading (skeleton), empty (Spartan Empty), error con reintento y notificaciones con Spartan Sonner.
 - Seed de 12 hoteles demo (`npm run db:seed` en `backend/`).
+
+## Fotografías (Fase 3)
+
+- `HotelPhotoManager` integrado en la edición del hotel: arrastrar y soltar, selección múltiple, previsualización, barra de progreso, validación (JPEG/PNG/WebP, 5 MB, máximo 10), fotografía principal, reordenar y eliminar con confirmación.
+- Subida directa a Cloudinary: el frontend solicita una firma temporal a `POST /api/v1/hotels/:id/photos/upload-signature` y luego registra los metadatos con `POST /api/v1/hotels/:id/photos`. El API Secret nunca llega al navegador.
+- `HotelPhotosService`: listar, firma, registrar, actualizar, marcar principal, eliminar y subir con progreso.
+- Consulta pública `GET /api/v1/hotels/:id/photos` (solo hoteles activos); el ADMIN puede ver cualquier hotel.
+- Requiere `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` válidos en `backend/.env`. Si Cloudinary rechaza credenciales, la subida queda en error en el gestor sin perder la selección.
+
+## Recuperación de contraseña
+
+- Enlace **¿Olvidaste tu contraseña?** en `/login`.
+- `/forgot-password`: paso 1 solicita el correo; paso 2 valida el código de 5 dígitos enviado por Resend y permite reenviarlo (espera de 60 s).
+- `/reset-password`: define la nueva contraseña (8–72 caracteres y confirmación) y, al terminar, vuelve a `/login` con un aviso de éxito.
+- El email y el código verificado se conservan solo en memoria (`PasswordResetStore`); el código no viaja en la URL. `/reset-password` redirige a `/forgot-password` si no hay un código verificado.

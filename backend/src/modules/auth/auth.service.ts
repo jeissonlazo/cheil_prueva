@@ -1,15 +1,30 @@
-import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcrypt';
 import type { User } from '../../generated/prisma/client.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import { UsersService } from '../users/users.service.js';
-import type { AuthResult } from './auth.types.js';
+import type {
+  AuthResult,
+  MessageResult,
+  VerifyResetCodeResult,
+} from './auth.types.js';
+import type { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
+import type { ResetPasswordDto } from './dto/reset-password.dto.js';
+import type { VerifyResetCodeDto } from './dto/verify-reset-code.dto.js';
+import { PasswordResetService } from './password-reset.service.js';
 
 const BCRYPT_ROUNDS = 12;
+const FORGOT_PASSWORD_MESSAGE =
+  'Si el correo está registrado, recibirás un código de recuperación.';
+const PASSWORD_RESET_SUCCESS_MESSAGE = 'Contraseña actualizada correctamente';
 
 @Injectable()
 export class AuthService {
@@ -17,6 +32,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly passwordResetService: PasswordResetService,
   ) {}
 
   /** Registro público: siempre crea un usuario USER y devuelve la sesión. */
@@ -45,13 +61,17 @@ export class AuthService {
     const user = await this.usersService.findByEmail(email);
 
     // Mensaje genérico: no revelar si la cuenta existe o está inactiva.
-    const invalidCredentials = () => new UnauthorizedException('Credenciales inválidas');
+    const invalidCredentials = () =>
+      new UnauthorizedException('Credenciales inválidas');
 
     if (!user || !user.isActive) {
       throw invalidCredentials();
     }
 
-    const passwordMatches = await bcrypt.compare(dto.password, user.passwordHash);
+    const passwordMatches = await bcrypt.compare(
+      dto.password,
+      user.passwordHash,
+    );
     if (!passwordMatches) {
       throw invalidCredentials();
     }
@@ -69,6 +89,33 @@ export class AuthService {
       expiresIn: this.configService.get<string>('JWT_EXPIRES_IN', '15m'),
       user: this.usersService.toPublicUser(user),
     };
+  }
+
+  /**
+   * Solicita el envío de un código de recuperación.
+   * La respuesta es siempre genérica para no revelar si el correo está registrado.
+   */
+  async forgotPassword(dto: ForgotPasswordDto): Promise<MessageResult> {
+    await this.passwordResetService.requestCode(dto.email);
+    return { message: FORGOT_PASSWORD_MESSAGE };
+  }
+
+  /** Valida el código de 5 dígitos sin consumirlo. */
+  async verifyResetCode(
+    dto: VerifyResetCodeDto,
+  ): Promise<VerifyResetCodeResult> {
+    await this.passwordResetService.verifyCode(dto.email, dto.code);
+    return { valid: true };
+  }
+
+  /** Cambia la contraseña usando el código de recuperación. */
+  async resetPassword(dto: ResetPasswordDto): Promise<MessageResult> {
+    await this.passwordResetService.resetPassword(
+      dto.email,
+      dto.code,
+      dto.newPassword,
+    );
+    return { message: PASSWORD_RESET_SUCCESS_MESSAGE };
   }
 
   /**

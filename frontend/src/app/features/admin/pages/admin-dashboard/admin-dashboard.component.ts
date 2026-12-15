@@ -11,23 +11,13 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
   imports: [RouterLink, HlmBadgeImports, HlmButtonImports, HlmCardImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="min-h-screen bg-muted/30 p-4 sm:p-8">
+    <main class="p-4 sm:p-8">
       <div class="mx-auto max-w-5xl space-y-6">
-        <header class="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 class="text-2xl font-semibold tracking-tight">Panel de administración</h1>
-            <p class="text-muted-foreground text-sm">
-              La gestión de hoteles se integrará en la siguiente fase.
-            </p>
-          </div>
-
-          <div class="flex items-center gap-2">
-            <span hlmBadge variant="secondary">{{ store.user()?.role }}</span>
-            <a hlmBtn variant="outline" routerLink="/">Inicio</a>
-            <button hlmBtn type="button" variant="destructive" (click)="logout()">
-              Cerrar sesión
-            </button>
-          </div>
+        <header>
+          <h1 class="text-2xl font-semibold tracking-tight">Panel de administración</h1>
+          <p class="text-muted-foreground text-sm">
+            Administra los hoteles y las opciones del catálogo.
+          </p>
         </header>
 
         <div hlmCard>

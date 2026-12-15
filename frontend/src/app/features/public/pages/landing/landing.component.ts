@@ -11,24 +11,8 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
   imports: [RouterLink, HlmBadgeImports, HlmButtonImports, HlmCardImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="min-h-screen bg-muted/30 p-4 sm:p-8">
-      <header class="mx-auto flex max-w-5xl items-center justify-between gap-4">
-        <span class="text-lg font-semibold tracking-tight">NTS Hoteles</span>
-
-        <nav class="flex items-center gap-2">
-          @if (store.isAuthenticated()) {
-            <span hlmBadge variant="secondary">{{ store.user()?.role }}</span>
-            <button hlmBtn type="button" variant="outline" (click)="logout()">
-              Cerrar sesión
-            </button>
-          } @else {
-            <a hlmBtn routerLink="/login">Iniciar sesión</a>
-            <a hlmBtn variant="outline" routerLink="/register">Crear cuenta</a>
-          }
-        </nav>
-      </header>
-
-      <section class="mx-auto mt-10 grid max-w-5xl gap-6 md:grid-cols-2">
+    <main class="p-4 sm:p-8">
+      <section class="mx-auto grid max-w-5xl gap-6 md:grid-cols-2">
         <div hlmCard>
           <div hlmCardHeader>
             <span hlmBadge variant="outline" class="w-fit">Catálogo</span>

@@ -76,6 +76,21 @@ describe('authInterceptor', () => {
     request.flush({});
   });
 
+  it('no adjunta el token a las rutas públicas de recuperación de contraseña', () => {
+    store.setSession({ accessToken: validToken, user });
+
+    for (const path of [
+      '/auth/forgot-password',
+      '/auth/verify-reset-code',
+      '/auth/reset-password',
+    ]) {
+      http.post(`${environment.apiUrl}${path}`, {}).subscribe();
+      const request = httpMock.expectOne(`${environment.apiUrl}${path}`);
+      expect(request.request.headers.has('Authorization')).toBe(false);
+      request.flush({});
+    }
+  });
+
   it('ante un 401 limpia la sesión y redirige a /login conservando la URL', () => {
     store.setSession({ accessToken: validToken, user });
 

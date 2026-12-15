@@ -117,6 +117,65 @@ describe('AuthService', () => {
     expect(store.isAdmin()).toBe(false);
   });
 
+  it('solicita el código de recuperación de contraseña', () => {
+    let received: { message: string } | undefined;
+
+    service.forgotPassword({ email: 'user@nts.local' }).subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/forgot-password`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ email: 'user@nts.local' });
+    request.flush({
+      message: 'Si el correo está registrado, recibirás un código de recuperación.',
+    });
+
+    expect(received).toEqual({
+      message: 'Si el correo está registrado, recibirás un código de recuperación.',
+    });
+  });
+
+  it('verifica el código de recuperación', () => {
+    let received: { valid: true } | undefined;
+
+    service.verifyResetCode({ email: 'user@nts.local', code: '12345' }).subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/verify-reset-code`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ email: 'user@nts.local', code: '12345' });
+    request.flush({ valid: true });
+
+    expect(received).toEqual({ valid: true });
+  });
+
+  it('cambia la contraseña con el código de recuperación', () => {
+    let received: { message: string } | undefined;
+
+    service
+      .resetPassword({
+        email: 'user@nts.local',
+        code: '12345',
+        newPassword: 'NuevaClave123!',
+      })
+      .subscribe((result) => {
+        received = result;
+      });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/reset-password`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      email: 'user@nts.local',
+      code: '12345',
+      newPassword: 'NuevaClave123!',
+    });
+    request.flush({ message: 'Contraseña actualizada correctamente' });
+
+    expect(received).toEqual({ message: 'Contraseña actualizada correctamente' });
+  });
+
   it('consulta el usuario actual en /auth/me', () => {
     let received: AuthenticatedUser | undefined;
 

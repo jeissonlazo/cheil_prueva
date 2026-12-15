@@ -1,14 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-  type AbstractControl,
-  type ValidationErrors,
-  type ValidatorFn,
-} from '@angular/forms';
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
@@ -22,23 +22,10 @@ import { AuthStore } from '../../../../core/auth/auth.store';
 import type { UserRole } from '../../../../core/auth/models/authenticated-user.model';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error.util';
-
-/** Considera vacío un valor que solo contiene espacios. */
-const notBlankValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
-  const value: unknown = control.value;
-  return typeof value === 'string' && value.trim().length > 0 ? null : { required: true };
-};
-
-/** Verifica que confirmPassword coincida con password. */
-const confirmPasswordValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
-  const value: unknown = control.value;
-  if (typeof value !== 'string' || value.length === 0) {
-    return null;
-  }
-
-  const password: unknown = control.parent?.get('password')?.value;
-  return password === value ? null : { passwordMismatch: true };
-};
+import {
+  matchesControlValidator,
+  notBlankValidator,
+} from '../../../../shared/validators/form-validators';
 
 @Component({
   selector: 'app-register',
@@ -69,7 +56,7 @@ export class RegisterComponent implements OnInit {
     lastName: ['', [Validators.required, notBlankValidator, Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(180)]],
     password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(72)]],
-    confirmPassword: ['', [Validators.required, confirmPasswordValidator]],
+    confirmPassword: ['', [Validators.required, matchesControlValidator('password')]],
   });
 
   protected readonly isSubmitting = signal(false);

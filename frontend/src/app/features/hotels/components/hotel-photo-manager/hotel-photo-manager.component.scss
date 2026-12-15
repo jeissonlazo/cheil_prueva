@@ -1,0 +1,33 @@
+.hotel-photo-manager {
+  &__dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1.5rem;
+    text-align: center;
+    border: 1px dashed var(--border);
+    border-radius: 0.5rem;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+
+    &--active {
+      border-color: var(--ring);
+      background-color: color-mix(in oklch, var(--muted) 70%, transparent);
+    }
+  }
+
+  &__progress {
+    height: 0.5rem;
+    overflow: hidden;
+    border-radius: 9999px;
+    background-color: var(--muted);
+  }
+
+  &__progress-bar {
+    height: 100%;
+    background-color: var(--primary);
+    transition: width 150ms ease;
+  }
+}

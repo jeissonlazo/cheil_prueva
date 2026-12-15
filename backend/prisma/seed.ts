@@ -2,7 +2,12 @@ import 'dotenv/config';
 import bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
-import { HotelStatus, UserRole } from '../src/generated/prisma/enums.js';
+import {
+  HotelStatus,
+  RoomTypeStatus,
+  RoomUnitStatus,
+  UserRole,
+} from '../src/generated/prisma/enums.js';
 
 const BCRYPT_ROUNDS = 12;
 
@@ -183,6 +188,116 @@ async function upsertHotel(hotel: SeedHotel): Promise<void> {
   });
 }
 
+interface SeedRoomType {
+  name: string;
+  description: string;
+  capacity: number;
+  bedConfiguration: string;
+  basePrice: number;
+  currency: string;
+}
+
+const DEMO_ROOM_TYPES: SeedRoomType[] = [
+  {
+    name: 'Estándar',
+    description: 'Habitación cómoda con cama doble y espacio de trabajo.',
+    capacity: 2,
+    bedConfiguration: '1 cama doble',
+    basePrice: 180000,
+    currency: 'COP',
+  },
+  {
+    name: 'Doble',
+    description: 'Habitación con dos camas individuales, ideal para amigos o colegas.',
+    capacity: 2,
+    bedConfiguration: '2 camas individuales',
+    basePrice: 230000,
+    currency: 'COP',
+  },
+  {
+    name: 'Suite',
+    description: 'Suite amplia con sala de estar y vistas privilegiadas.',
+    capacity: 4,
+    bedConfiguration: '1 cama king y sofá cama',
+    basePrice: 450000,
+    currency: 'COP',
+  },
+];
+
+interface SeedRoomUnit {
+  roomTypeName: string;
+  roomNumber: string;
+  floor: number;
+  status: RoomUnitStatus;
+}
+
+const DEMO_ROOM_UNITS: SeedRoomUnit[] = [
+  { roomTypeName: 'Estándar', roomNumber: '101', floor: 1, status: RoomUnitStatus.AVAILABLE },
+  { roomTypeName: 'Estándar', roomNumber: '102', floor: 1, status: RoomUnitStatus.AVAILABLE },
+  { roomTypeName: 'Estándar', roomNumber: '103', floor: 1, status: RoomUnitStatus.MAINTENANCE },
+  { roomTypeName: 'Doble', roomNumber: '201', floor: 2, status: RoomUnitStatus.AVAILABLE },
+  { roomTypeName: 'Doble', roomNumber: '202', floor: 2, status: RoomUnitStatus.INACTIVE },
+  { roomTypeName: 'Suite', roomNumber: '301', floor: 3, status: RoomUnitStatus.AVAILABLE },
+];
+
+async function upsertRooms(hotel: SeedHotel): Promise<void> {
+  const suiteStatus =
+    hotel.id === 'a2b8d1d0-0000-4000-8000-000000000012'
+      ? RoomTypeStatus.INACTIVE
+      : RoomTypeStatus.ACTIVE;
+
+  const roomTypeIds = new Map<string, string>();
+
+  for (const roomType of DEMO_ROOM_TYPES) {
+    const status = roomType.name === 'Suite' ? suiteStatus : RoomTypeStatus.ACTIVE;
+    const saved = await prisma.roomType.upsert({
+      where: { hotelId_name: { hotelId: hotel.id, name: roomType.name } },
+      update: {
+        description: roomType.description,
+        capacity: roomType.capacity,
+        bedConfiguration: roomType.bedConfiguration,
+        basePrice: roomType.basePrice,
+        currency: roomType.currency,
+        status,
+      },
+      create: {
+        hotelId: hotel.id,
+        name: roomType.name,
+        description: roomType.description,
+        capacity: roomType.capacity,
+        bedConfiguration: roomType.bedConfiguration,
+        basePrice: roomType.basePrice,
+        currency: roomType.currency,
+        status,
+      },
+    });
+    roomTypeIds.set(roomType.name, saved.id);
+  }
+
+  for (const unit of DEMO_ROOM_UNITS) {
+    const roomTypeId = roomTypeIds.get(unit.roomTypeName);
+    if (!roomTypeId) {
+      throw new Error(`No se encontró el tipo de habitación ${unit.roomTypeName}`);
+    }
+
+    await prisma.roomUnit.upsert({
+      where: { hotelId_roomNumber: { hotelId: hotel.id, roomNumber: unit.roomNumber } },
+      update: {
+        roomTypeId,
+        floor: unit.floor,
+        status: unit.status,
+      },
+      create: {
+        hotelId: hotel.id,
+        roomTypeId,
+        roomNumber: unit.roomNumber,
+        floor: unit.floor,
+        status: unit.status,
+      },
+    });
+  }
+}
+
 async function main(): Promise<void> {
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? 'admin@nts.local';
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMe123!';
@@ -210,8 +325,12 @@ async function main(): Promise<void> {
 
   for (const hotel of DEMO_HOTELS) {
     await upsertHotel(hotel);
+    await upsertRooms(hotel);
   }
   console.log(`[seed] Hoteles demo listos: ${DEMO_HOTELS.length}`);
+  console.log(
+    `[seed] Tipos de habitación: ${await prisma.roomType.count()}, unidades: ${await prisma.roomUnit.count()}`,
+  );
 }
 
 main()

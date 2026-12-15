@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
 import type { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcrypt';
@@ -7,6 +11,7 @@ import type { User } from '../../generated/prisma/client.js';
 import { UserRole } from '../../generated/prisma/enums.js';
 import type { UsersService } from '../users/users.service.js';
 import { AuthService } from './auth.service.js';
+import type { PasswordResetService } from './password-reset.service.js';
 
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
 
@@ -35,6 +40,11 @@ describe('AuthService', () => {
   };
   let jwtService: { signAsync: ReturnType<typeof vi.fn> };
   let configService: { get: ReturnType<typeof vi.fn> };
+  let passwordResetService: {
+    requestCode: ReturnType<typeof vi.fn>;
+    verifyCode: ReturnType<typeof vi.fn>;
+    resetPassword: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     usersService = {
@@ -59,10 +69,17 @@ describe('AuthService', () => {
       ),
     };
 
+    passwordResetService = {
+      requestCode: vi.fn().mockResolvedValue(undefined),
+      verifyCode: vi.fn().mockResolvedValue(undefined),
+      resetPassword: vi.fn().mockResolvedValue(undefined),
+    };
+
     service = new AuthService(
       usersService as unknown as UsersService,
       jwtService as unknown as JwtService,
       configService as unknown as ConfigService,
+      passwordResetService as unknown as PasswordResetService,
     );
   });
 
@@ -99,7 +116,9 @@ describe('AuthService', () => {
       expect(createArg.lastName).toBe('López');
       expect(createArg.role).toBe(UserRole.USER);
       expect(createArg.passwordHash).not.toBe('Password123!');
-      expect(await bcrypt.compare('Password123!', createArg.passwordHash)).toBe(true);
+      expect(await bcrypt.compare('Password123!', createArg.passwordHash)).toBe(
+        true,
+      );
       expect(result.accessToken).toBe('signed.jwt.token');
       expect(result.tokenType).toBe('Bearer');
       expect(result.expiresIn).toBe('15m');
@@ -158,7 +177,10 @@ describe('AuthService', () => {
       const passwordHash = await bcrypt.hash('Correcta123!', 4);
       usersService.findByEmail.mockResolvedValue(makeUser({ passwordHash }));
 
-      const result = await service.login({ email: 'USER@NTS.LOCAL', password: 'Correcta123!' });
+      const result = await service.login({
+        email: 'USER@NTS.LOCAL',
+        password: 'Correcta123!',
+      });
 
       expect(usersService.findByEmail).toHaveBeenCalledWith('user@nts.local');
       expect(jwtService.signAsync).toHaveBeenCalledWith({
@@ -169,6 +191,66 @@ describe('AuthService', () => {
       expect(result.tokenType).toBe('Bearer');
       expect(result.expiresIn).toBe('15m');
       expect(result.user).not.toHaveProperty('passwordHash');
+    });
+  });
+
+  describe('recuperación de contraseña', () => {
+    it('forgotPassword solicita el código y devuelve un mensaje genérico', async () => {
+      const result = await service.forgotPassword({ email: 'user@nts.local' });
+
+      expect(passwordResetService.requestCode).toHaveBeenCalledWith(
+        'user@nts.local',
+      );
+      expect(result).toEqual({
+        message:
+          'Si el correo está registrado, recibirás un código de recuperación.',
+      });
+    });
+
+    it('verifyResetCode delega la validación del código', async () => {
+      const result = await service.verifyResetCode({
+        email: 'user@nts.local',
+        code: '12345',
+      });
+
+      expect(passwordResetService.verifyCode).toHaveBeenCalledWith(
+        'user@nts.local',
+        '12345',
+      );
+      expect(result).toEqual({ valid: true });
+    });
+
+    it('resetPassword delega el cambio de contraseña', async () => {
+      const result = await service.resetPassword({
+        email: 'user@nts.local',
+        code: '12345',
+        newPassword: 'Nueva123!',
+      });
+
+      expect(passwordResetService.resetPassword).toHaveBeenCalledWith(
+        'user@nts.local',
+        '12345',
+        'Nueva123!',
+      );
+      expect(result).toEqual({
+        message: 'Contraseña actualizada correctamente',
+      });
+    });
+
+    it('propaga el error cuando el código es inválido', async () => {
+      passwordResetService.resetPassword.mockRejectedValue(
+        new BadRequestException(
+          'El código de recuperación es inválido o ha expirado',
+        ),
+      );
+
+      await expect(
+        service.resetPassword({
+          email: 'user@nts.local',
+          code: '00000',
+          newPassword: 'Nueva123!',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
     });
   });
 });

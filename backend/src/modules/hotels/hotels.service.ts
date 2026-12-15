@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import { HotelStatus } from '../../generated/prisma/enums.js';
+import { CloudinaryService } from '../hotel-photos/cloudinary.service.js';
 import type { CreateHotelDto } from './dto/create-hotel.dto.js';
 import { toHotelResponse } from './dto/hotel-response.dto.js';
 import type { HotelResponseDto, PaginatedHotelsResponse } from './dto/hotel-response.dto.js';
@@ -18,7 +19,10 @@ function normalizeDescription(description: string | null | undefined): string | 
 
 @Injectable()
 export class HotelsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cloudinaryService: CloudinaryService,
+  ) {}
 
   async create(dto: CreateHotelDto): Promise<HotelResponseDto> {
     const hotel = await this.prisma.hotel.create({
@@ -150,6 +154,16 @@ export class HotelsService {
 
     if (!existing) {
       throw new NotFoundException('Hotel no encontrado');
+    }
+
+    // Las fotos se eliminan en cascada en la base; sus binarios se borran de Cloudinary.
+    const photos = await this.prisma.hotelPhoto.findMany({
+      where: { hotelId: id },
+      select: { publicId: true },
+    });
+
+    if (photos.length > 0) {
+      await this.cloudinaryService.deleteImages(photos.map((photo) => photo.publicId));
     }
 
     await this.prisma.hotel.delete({ where: { id } });

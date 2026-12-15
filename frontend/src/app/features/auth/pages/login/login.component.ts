@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -47,8 +54,15 @@ export class LoginComponent implements OnInit {
 
   protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly successMessage = signal<string | null>(null);
 
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('reset') === 'success') {
+      this.successMessage.set(
+        'Tu contraseña se actualizó correctamente. Inicia sesión con tu nueva contraseña.',
+      );
+    }
+
     const user = this.authStore.user();
     if (user) {
       void this.router.navigateByUrl(this.homeForRole(user.role));
@@ -91,8 +105,7 @@ export class LoginComponent implements OnInit {
 
   private resolveRedirect(role: UserRole): string {
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    const isSafeReturnUrl =
-      !!returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//');
+    const isSafeReturnUrl = !!returnUrl && returnUrl.startsWith('/') && !returnUrl.startsWith('//');
     const isAdminArea = !!returnUrl && (returnUrl === '/admin' || returnUrl.startsWith('/admin/'));
 
     if (isSafeReturnUrl && (role === 'ADMIN' || !isAdminArea)) {

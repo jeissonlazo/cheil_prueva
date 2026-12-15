@@ -1,0 +1,62 @@
+@if (store.user(); as user) {
+  <button
+    type="button"
+    class="user-menu-trigger"
+    [cdkMenuTriggerFor]="userMenu"
+    aria-haspopup="menu"
+    [attr.aria-label]="'Opciones de usuario de ' + fullName()"
+  >
+    <span class="user-menu-trigger__avatar" aria-hidden="true">{{ initials() }}</span>
+    <span class="hidden min-w-0 flex-col items-start text-left leading-tight sm:flex">
+      <span class="max-w-36 truncate text-sm font-medium">{{ fullName() }}</span>
+      <span class="text-muted-foreground max-w-36 truncate text-xs">{{ user.email }}</span>
+    </span>
+    <svg
+      class="user-menu-trigger__chevron"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </button>
+
+  <ng-template #userMenu>
+    <div cdkMenu class="user-menu">
+      <div class="user-menu__identity">
+        <span class="user-menu__avatar" aria-hidden="true">{{ initials() }}</span>
+        <div class="min-w-0">
+          <p class="truncate text-sm font-semibold">{{ fullName() }}</p>
+          <p class="text-muted-foreground truncate text-xs">{{ user.email }}</p>
+          <span hlmBadge variant="secondary" class="mt-1 w-fit text-[10px]">
+            {{ roleLabel() }}
+          </span>
+        </div>
+      </div>
+
+      <div class="user-menu__separator" role="separator"></div>
+
+      <a cdkMenuItem routerLink="/" class="user-menu__item">Inicio</a>
+
+      @if (store.isAdmin()) {
+        <a cdkMenuItem routerLink="/admin" class="user-menu__item">Panel de administración</a>
+        <a cdkMenuItem routerLink="/admin/hotels" class="user-menu__item">Gestión de hoteles</a>
+      }
+
+      <div class="user-menu__separator" role="separator"></div>
+
+      <button
+        cdkMenuItem
+        type="button"
+        class="user-menu__item user-menu__item--destructive"
+        (triggered)="logout()"
+      >
+        Cerrar sesión
+      </button>
+    </div>
+  </ng-template>
+}

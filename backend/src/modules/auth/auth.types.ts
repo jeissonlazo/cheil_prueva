@@ -14,3 +14,13 @@ export interface AuthResult {
   expiresIn: string;
   user: PublicUser;
 }
+
+/** Respuesta genérica de la solicitud de recuperación de contraseña. */
+export interface MessageResult {
+  message: string;
+}
+
+/** Resultado de validar el código de recuperación. */
+export interface VerifyResetCodeResult {
+  valid: true;
+}

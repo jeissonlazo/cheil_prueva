@@ -5,11 +5,18 @@ import { catchError, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthStore } from '../auth/auth.store';
 
-const PUBLIC_AUTH_PATHS = ['/auth/login', '/auth/register'];
+const PUBLIC_AUTH_PATHS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/forgot-password',
+  '/auth/verify-reset-code',
+  '/auth/reset-password',
+];
 
 /**
  * Adjunta `Authorization: Bearer <token>` a las peticiones a la API
- * (excepto login/register) y, ante un 401, limpia la sesión y redirige a /login.
+ * (excepto las rutas públicas de autenticación) y, ante un 401, limpia la sesión
+ * y redirige a /login.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const store = inject(AuthStore);

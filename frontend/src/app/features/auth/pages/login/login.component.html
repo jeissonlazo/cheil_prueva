@@ -7,6 +7,13 @@
     </div>
 
     <div hlmCardContent>
+      @if (successMessage()) {
+        <div hlmAlert class="login__success">
+          <h2 hlmAlertTitle>Contraseña actualizada</h2>
+          <p hlmAlertDescription>{{ successMessage() }}</p>
+        </div>
+      }
+
       @if (errorMessage()) {
         <div hlmAlert variant="destructive" class="login__error">
           <h2 hlmAlertTitle>No se pudo iniciar sesión</h2>
@@ -37,24 +44,30 @@
           </hlm-field-error>
         </hlm-field>
 
-        <hlm-field>
-          <label hlmFieldLabel for="password">Contraseña</label>
-          <input
-            hlmInput
-            id="password"
-            type="password"
-            name="password"
-            formControlName="password"
-            autocomplete="current-password"
-            placeholder="Tu contraseña"
-          />
-          <hlm-field-error validator="required">
-            La contraseña es obligatoria.
-          </hlm-field-error>
-          <hlm-field-error validator="maxlength">
-            La contraseña no puede superar 72 caracteres.
-          </hlm-field-error>
-        </hlm-field>
+        <div class="flex flex-col gap-2">
+          <hlm-field>
+            <label hlmFieldLabel for="password">Contraseña</label>
+            <input
+              hlmInput
+              id="password"
+              type="password"
+              name="password"
+              formControlName="password"
+              autocomplete="current-password"
+              placeholder="Tu contraseña"
+            />
+            <hlm-field-error validator="required"> La contraseña es obligatoria. </hlm-field-error>
+            <hlm-field-error validator="maxlength">
+              La contraseña no puede superar 72 caracteres.
+            </hlm-field-error>
+          </hlm-field>
+
+          <div class="flex justify-end">
+            <a hlmBtn variant="link" size="sm" routerLink="/forgot-password">
+              ¿Olvidaste tu contraseña?
+            </a>
+          </div>
+        </div>
 
         <button hlmBtn type="submit" class="w-full" [disabled]="isSubmitting()">
           @if (isSubmitting()) {

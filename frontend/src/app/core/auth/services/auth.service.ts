@@ -6,8 +6,13 @@ import { environment } from '../../../../environments/environment';
 import { AuthStore } from '../auth.store';
 import type { AuthResponse } from '../models/auth-response.model';
 import type { AuthenticatedUser } from '../models/authenticated-user.model';
+import type { ForgotPasswordRequest } from '../models/forgot-password-request.model';
 import type { LoginRequest } from '../models/login-request.model';
+import type { MessageResponse } from '../models/message-response.model';
 import type { RegisterRequest } from '../models/register-request.model';
+import type { ResetPasswordRequest } from '../models/reset-password-request.model';
+import type { VerifyResetCodeRequest } from '../models/verify-reset-code-request.model';
+import type { VerifyResetCodeResponse } from '../models/verify-reset-code-response.model';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -40,6 +45,21 @@ export class AuthService {
         });
       }),
     );
+  }
+
+  /** Solicita el envío de un código de recuperación. La respuesta es genérica. */
+  forgotPassword(payload: ForgotPasswordRequest): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.authUrl}/forgot-password`, payload);
+  }
+
+  /** Valida el código de 5 dígitos sin consumirlo. */
+  verifyResetCode(payload: VerifyResetCodeRequest): Observable<VerifyResetCodeResponse> {
+    return this.http.post<VerifyResetCodeResponse>(`${this.authUrl}/verify-reset-code`, payload);
+  }
+
+  /** Cambia la contraseña usando el código de recuperación. */
+  resetPassword(payload: ResetPasswordRequest): Observable<MessageResponse> {
+    return this.http.post<MessageResponse>(`${this.authUrl}/reset-password`, payload);
   }
 
   getCurrentUser(): Observable<AuthenticatedUser> {

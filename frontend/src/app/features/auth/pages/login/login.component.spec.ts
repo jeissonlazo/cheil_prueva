@@ -6,7 +6,10 @@ import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthStore } from '../../../../core/auth/auth.store';
 import type { AuthResponse } from '../../../../core/auth/models/auth-response.model';
-import type { AuthenticatedUser, UserRole } from '../../../../core/auth/models/authenticated-user.model';
+import type {
+  AuthenticatedUser,
+  UserRole,
+} from '../../../../core/auth/models/authenticated-user.model';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { LoginComponent } from './login.component';
 
@@ -25,7 +28,11 @@ function makeResponse(role: UserRole): AuthResponse {
   return { accessToken: 'signed.jwt.token', tokenType: 'Bearer', expiresIn: '15m', user };
 }
 
-function fillForm(fixture: ComponentFixture<LoginComponent>, email: string, password: string): void {
+function fillForm(
+  fixture: ComponentFixture<LoginComponent>,
+  email: string,
+  password: string,
+): void {
   const emailInput = fixture.nativeElement.querySelector('#email') as HTMLInputElement;
   const passwordInput = fixture.nativeElement.querySelector('#password') as HTMLInputElement;
 
@@ -158,7 +165,7 @@ describe('LoginComponent', () => {
     fillForm(fixture, 'admin@nts.local', 'mala-contrasena');
     submitForm(fixture);
 
-    expect((fixture.nativeElement.textContent as string)).toContain(
+    expect(fixture.nativeElement.textContent as string).toContain(
       'Credenciales inválidas. Revisa tu correo electrónico y tu contraseña.',
     );
     expect(navigateSpy).not.toHaveBeenCalled();
@@ -173,7 +180,9 @@ describe('LoginComponent', () => {
     fillForm(fixture, 'admin@nts.local', 'Password123!');
     submitForm(fixture);
 
-    const button = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
+    const button = fixture.nativeElement.querySelector(
+      'button[type="submit"]',
+    ) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('hlm-spinner')).not.toBeNull();
 
@@ -191,5 +200,27 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
 
     expect(navigateSpy).toHaveBeenCalledWith('/admin');
+  });
+
+  it('muestra el enlace para recuperar la contraseña', () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+
+    const link = fixture.nativeElement.querySelector(
+      'a[href="/forgot-password"]',
+    ) as HTMLAnchorElement | null;
+    expect(link?.textContent).toContain('¿Olvidaste tu contraseña?');
+  });
+
+  it('muestra el aviso de éxito después de restablecer la contraseña', () => {
+    queryParamMap.get.mockImplementation((key: string) => (key === 'reset' ? 'success' : null));
+
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent as string).toContain('Contraseña actualizada');
+    expect(fixture.nativeElement.textContent as string).toContain(
+      'Inicia sesión con tu nueva contraseña.',
+    );
   });
 });

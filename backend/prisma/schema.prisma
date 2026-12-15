@@ -26,7 +26,25 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
+  passwordResetCodes PasswordResetCode[]
+
   @@map("users")
+}
+
+// Códigos de un solo uso para recuperar la contraseña (5 dígitos, con expiración).
+model PasswordResetCode {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  codeHash   String    @map("code_hash") @db.Text
+  attempts   Int       @default(0)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz()
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz()
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("password_reset_codes")
 }
 
 enum HotelStatus {
@@ -55,16 +73,16 @@ model Hotel {
   @@map("hotels")
 }
 
-// Relaciones contempladas para las siguientes etapas (sin API todavía).
+// Fotografías del hotel: metadatos; el binario se almacena en Cloudinary.
 model HotelPhoto {
   id        String   @id @default(uuid()) @db.Uuid
   hotelId   String   @map("hotel_id") @db.Uuid
+  publicId  String   @unique @map("public_id") @db.VarChar(255)
   url       String   @db.Text
   altText   String?  @map("alt_text") @db.VarChar(200)
-  sortOrder Int      @default(0) @map("sort_order")
   isPrimary Boolean  @default(false) @map("is_primary")
+  sortOrder Int      @default(0) @map("sort_order")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
   hotel Hotel @relation(fields: [hotelId], references: [id], onDelete: Cascade)
 
@@ -72,28 +90,37 @@ model HotelPhoto {
   @@map("hotel_photos")
 }
 
-enum RoomUnitStatus {
+// Habitaciones: tipos comerciales y unidades físicas.
+
+enum RoomTypeStatus {
   ACTIVE
-  OUT_OF_SERVICE
+  INACTIVE
+}
+
+enum RoomUnitStatus {
+  AVAILABLE
+  MAINTENANCE
+  INACTIVE
 }
 
 model RoomType {
-  id               String   @id @default(uuid()) @db.Uuid
-  hotelId          String   @map("hotel_id") @db.Uuid
-  name             String   @db.VarChar(100)
-  description      String?  @db.Text
+  id               String         @id @default(uuid()) @db.Uuid
+  hotelId          String         @map("hotel_id") @db.Uuid
+  name             String         @db.VarChar(100)
+  description      String?        @db.Text
   capacity         Int
-  bedConfiguration String?  @map("bed_configuration") @db.VarChar(150)
-  basePrice        Decimal  @map("base_price") @db.Decimal(12, 2)
-  currency         String   @default("COP") @db.Char(3)
-  isActive         Boolean  @default(true) @map("is_active")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+  bedConfiguration String?        @map("bed_configuration") @db.VarChar(150)
+  basePrice        Decimal        @map("base_price") @db.Decimal(12, 2)
+  currency         String         @default("COP") @db.Char(3)
+  status           RoomTypeStatus @default(ACTIVE)
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
 
   hotel Hotel      @relation(fields: [hotelId], references: [id], onDelete: Cascade)
   units RoomUnit[]
 
-  @@index([hotelId, isActive])
+  @@unique([hotelId, name])
+  @@index([hotelId, status])
   @@map("room_types")
 }
 
@@ -102,7 +129,8 @@ model RoomUnit {
   hotelId    String         @map("hotel_id") @db.Uuid
   roomTypeId String         @map("room_type_id") @db.Uuid
   roomNumber String         @map("room_number") @db.VarChar(20)
-  status     RoomUnitStatus @default(ACTIVE)
+  floor      Int?
+  status     RoomUnitStatus @default(AVAILABLE)
   createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
 

@@ -18,7 +18,7 @@ import { HotelsService } from '../../services/hotels.service';
   imports: [RouterLink, HlmAlertImports, HlmButtonImports, HlmCardImports, HotelFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <main class="min-h-screen bg-muted/30 p-4 sm:p-8">
+    <main class="p-4 sm:p-8">
       <div class="mx-auto max-w-3xl space-y-6">
         <header class="flex flex-wrap items-center justify-between gap-4">
           <div>
