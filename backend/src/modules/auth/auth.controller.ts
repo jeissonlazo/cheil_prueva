@@ -5,7 +5,12 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
+  Res,
+  UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import type {
   AuthResult,
@@ -19,24 +24,68 @@ import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { VerifyResetCodeDto } from './dto/verify-reset-code.dto.js';
+import {
+  clearRefreshCookie,
+  readRefreshCookie,
+  setRefreshCookie,
+} from './refresh-cookie.js';
 import type { PublicUser } from '../users/users.types.js';
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly configService: ConfigService,
+  ) {}
 
   /** Registro público (rol USER). Devuelve la misma sesión que el login. */
   @Public()
   @Post('register')
-  register(@Body() dto: RegisterDto): Promise<AuthResult> {
-    return this.authService.register(dto);
+  async register(
+    @Body() dto: RegisterDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResult> {
+    const { auth, refreshToken } = await this.authService.register(dto);
+    setRefreshCookie(res, refreshToken, this.configService);
+    return auth;
   }
 
   @Public()
   @HttpCode(HttpStatus.OK)
   @Post('login')
-  login(@Body() dto: LoginDto): Promise<AuthResult> {
-    return this.authService.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResult> {
+    const { auth, refreshToken } = await this.authService.login(dto);
+    setRefreshCookie(res, refreshToken, this.configService);
+    return auth;
+  }
+
+  /**
+   * Renueva el access token usando la cookie HttpOnly de refresh.
+   * Rota el refresh token y actualiza la cookie.
+   */
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @Post('refresh')
+  async refresh(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResult> {
+    const refreshToken = readRefreshCookie(req);
+
+    try {
+      const { auth, refreshToken: nextRefreshToken } =
+        await this.authService.refresh(refreshToken);
+      setRefreshCookie(res, nextRefreshToken, this.configService);
+      return auth;
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        clearRefreshCookie(res, this.configService);
+      }
+      throw error;
+    }
   }
 
   /** Solicita por correo un código de recuperación de 5 dígitos. Respuesta genérica. */
@@ -70,9 +119,15 @@ export class AuthController {
     return user;
   }
 
-  @Post('logout')
+  /** Revoca el refresh token y borra la cookie de sesión. */
+  @Public()
   @HttpCode(HttpStatus.NO_CONTENT)
-  logout(): void {
-    this.authService.logout();
+  @Post('logout')
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    await this.authService.logout(readRefreshCookie(req));
+    clearRefreshCookie(res, this.configService);
   }
 }

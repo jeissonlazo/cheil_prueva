@@ -2,8 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { AuthService } from './core/auth/services/auth.service';
 import { HotelsService } from './features/hotels/services/hotels.service';
 import { routes } from './app.routes';
 
@@ -18,6 +19,12 @@ describe('rutas principales', () => {
       providers: [
         provideRouter(routes),
         provideHttpClient(),
+        {
+          provide: AuthService,
+          useValue: {
+            refresh: () => throwError(() => new Error('Sesión no válida o expirada')),
+          },
+        },
         {
           provide: HotelsService,
           useValue: {

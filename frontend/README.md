@@ -61,21 +61,25 @@ For more information on using the Angular CLI, including detailed command refere
 ## Autenticación (Fase 1)
 
 - Contratos reales de NestJS en `src/app/core/auth/models/`:
-  - `POST /api/v1/auth/login` → `{ accessToken, tokenType: "Bearer", expiresIn: "15m", user }`.
+  - `POST /api/v1/auth/login` → `{ accessToken, tokenType: "Bearer", expiresIn: "15m", user }` y cookie `HttpOnly` con el refresh token.
   - `POST /api/v1/auth/register` → crea un usuario `USER` (el `role` no se acepta) y devuelve la misma sesión que el login.
+  - `POST /api/v1/auth/refresh` → renueva el access token con la cookie de refresh y rota el refresh token.
+  - `POST /api/v1/auth/logout` → revoca el refresh token y borra la cookie.
   - `GET /api/v1/auth/me` → objeto `user` (`id`, `email`, `firstName`, `lastName`, `role`, `isActive`, `createdAt`, `updatedAt`).
 - Pantallas: `/login` y `/register` (sign up con auto-login), enlazadas entre sí y desde la landing.
-- `AuthService`: login, `getCurrentUser`, `restoreSession` y logout.
+- `AuthService`: login, register, refresh (una sola petición compartida entre llamadas concurrentes), `getCurrentUser`, `restoreSession` y logout.
 - `AuthStore`: estado con signals (`user`, `accessToken`, `isAuthenticated`, `isAdmin`) y persistencia.
-- `authInterceptor`: añade `Authorization: Bearer` a las peticiones a la API y ante `401` limpia la sesión y redirige a `/login`.
-- `authGuard` y `roleGuard`: protegen rutas; `/admin` requiere `ADMIN` (`data.roles`).
-- `provideAppInitializer` ejecuta `restoreSession()` antes de mostrar rutas, por lo que no se renderiza contenido protegido antes de validar la sesión con `/auth/me`.
+- `authInterceptor`: añade `Authorization: Bearer` a las peticiones a la API. Ante un `401` intenta `POST /auth/refresh` y reintenta la petición original una vez; si el refresh falla, limpia la sesión y redirige a `/login`.
+- `authGuard` y `roleGuard`: protegen rutas; `/admin` requiere `ADMIN` (`data.roles`). Si el access token falta o expiró, `authGuard` intenta renovarlo antes de redirigir al login.
+- `provideAppInitializer` ejecuta `restoreSession()` antes de mostrar rutas: con access token vigente revalida `/auth/me`; si falta o expiró intenta renovarlo con la cookie de refresh.
 
-### Persistencia de sesión (estrategia temporal)
+### Persistencia de sesión
 
-Se usa `sessionStorage` (clave `nts.auth.session`) para que la sesión sobreviva a la recarga de la pestaña.
+- **Refresh token**: cookie `HttpOnly`, `Secure` en producción y `SameSite` configurable (`REFRESH_COOKIE_SAMESITE`, por defecto `lax`), limitada a `/api/v1/auth` y con vigencia de 30 días (`REFRESH_TOKEN_TTL_DAYS`). El backend guarda solo su hash SHA-256 y lo rota en cada uso; reutilizar un token rotado revoca toda la familia de sesión. Al cambiar/restablecer la contraseña se revocan todas las sesiones del usuario.
+- **Access token**: JWT de 15 minutos en memoria y en `sessionStorage` (clave `nts.auth.session`) para sobrevivir a recargas de la pestaña. Si expira, se renueva de forma transparente con la cookie de refresh.
+- **Logout**: limpia la sesión local y llama a `/auth/logout` para revocar el refresh token y borrar la cookie.
 
-**Riesgo:** `sessionStorage` es accesible desde JavaScript, así que un XSS podría robar el token. Para producción se recomienda que el backend entregue el token en una cookie `HttpOnly`, `Secure` y `SameSite` (con protección CSRF), o usar tokens de vida corta con refresh token rotado.
+**Riesgo residual:** `sessionStorage` es accesible desde JavaScript, así que un XSS podría robar el access token mientras esté vigente. El refresh token no es accesible desde JS por ser `HttpOnly`.
 
 ### Probar el flujo
 

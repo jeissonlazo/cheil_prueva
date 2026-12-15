@@ -27,8 +27,26 @@ model User {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz()
 
   passwordResetCodes PasswordResetCode[]
+  refreshTokens      RefreshToken[]
 
   @@map("users")
+}
+
+// Tokens de refresco de sesión: opacos, hasheados, rotan en cada uso.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz()
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz()
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
 }
 
 // Códigos de un solo uso para recuperar la contraseña (5 dígitos, con expiración).

@@ -10,6 +10,7 @@ import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
 import { PasswordResetService } from './password-reset.service.js';
+import { RefreshTokenService } from './refresh-token.service.js';
 import { JwtStrategy } from './strategies/jwt.strategy.js';
 
 @Module({
@@ -34,6 +35,7 @@ import { JwtStrategy } from './strategies/jwt.strategy.js';
   providers: [
     AuthService,
     PasswordResetService,
+    RefreshTokenService,
     JwtStrategy,
     // Denegar por defecto: toda ruta exige JWT salvo @Public().
     { provide: APP_GUARD, useClass: JwtAuthGuard },

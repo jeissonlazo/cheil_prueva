@@ -15,6 +15,12 @@ export interface AuthResult {
   user: PublicUser;
 }
 
+/** Sesión emitida internamente: el refresh token viaja solo en la cookie HttpOnly. */
+export interface AuthIssued {
+  auth: AuthResult;
+  refreshToken: string;
+}
+
 /** Respuesta genérica de la solicitud de recuperación de contraseña. */
 export interface MessageResult {
   message: string;

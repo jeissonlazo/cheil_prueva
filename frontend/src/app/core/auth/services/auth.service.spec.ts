@@ -65,6 +65,7 @@ describe('AuthService', () => {
 
     const request = httpMock.expectOne(`${environment.apiUrl}/auth/login`);
     expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
     expect(request.request.body).toEqual({ email: 'admin@nts.local', password: 'Password123!' });
     request.flush(response);
 
@@ -103,6 +104,7 @@ describe('AuthService', () => {
 
     const request = httpMock.expectOne(`${environment.apiUrl}/auth/register`);
     expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
     expect(request.request.body).toEqual({
       email: 'nuevo@nts.local',
       password: 'Password123!',
@@ -190,20 +192,59 @@ describe('AuthService', () => {
     expect(received).toEqual(user);
   });
 
-  it('no hace peticiones al restaurar si no hay sesión', async () => {
-    await service.restoreSession();
+  it('intenta renovar con la cookie al restaurar sin sesión local', async () => {
+    const promise = service.restoreSession();
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/refresh`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.withCredentials).toBe(true);
+    request.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    await promise;
 
     httpMock.expectNone(`${environment.apiUrl}/auth/me`);
     expect(store.isAuthenticated()).toBe(false);
   });
 
-  it('limpia la sesión local al restaurar un token expirado', async () => {
+  it('renueva la sesión con la cookie al restaurar un token expirado', async () => {
     store.setSession({ accessToken: expiredToken, user });
+    const refreshed: AuthResponse = {
+      accessToken: validToken,
+      tokenType: 'Bearer',
+      expiresIn: '15m',
+      user: { ...user, firstName: 'Renovado' },
+    };
 
-    await service.restoreSession();
+    const promise = service.restoreSession();
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/refresh`);
+    request.flush(refreshed);
+
+    await promise;
 
     httpMock.expectNone(`${environment.apiUrl}/auth/me`);
-    expect(store.isAuthenticated()).toBe(false);
+    expect(store.isAuthenticated()).toBe(true);
+    expect(store.accessToken()).toBe(validToken);
+    expect(store.user()?.firstName).toBe('Renovado');
+  });
+
+  it('comparte una sola petición de refresh entre llamadas concurrentes', () => {
+    const received: AuthResponse[] = [];
+    const response: AuthResponse = {
+      accessToken: validToken,
+      tokenType: 'Bearer',
+      expiresIn: '15m',
+      user,
+    };
+
+    service.refresh().subscribe((result) => received.push(result));
+    service.refresh().subscribe((result) => received.push(result));
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/refresh`);
+    expect(request.request.withCredentials).toBe(true);
+    request.flush(response);
+
+    expect(received).toHaveLength(2);
+    expect(received[0]).toEqual(response);
+    expect(store.isAuthenticated()).toBe(true);
   });
 
   it('restaura la sesión consultando /auth/me y actualiza el usuario', async () => {
@@ -230,7 +271,7 @@ describe('AuthService', () => {
     expect(store.isAuthenticated()).toBe(false);
   });
 
-  it('en logout limpia la sesión local, notifica al backend y navega a /login', () => {
+  it('en logout limpia la sesión local, revoca en backend y navega a /login', () => {
     store.setSession({ accessToken: validToken, user });
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
@@ -242,7 +283,8 @@ describe('AuthService', () => {
 
     const request = httpMock.expectOne(`${environment.apiUrl}/auth/logout`);
     expect(request.request.method).toBe('POST');
-    expect(request.request.headers.get('Authorization')).toBe(`Bearer ${validToken}`);
+    expect(request.request.withCredentials).toBe(true);
+    expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush(null, { status: 204, statusText: 'No Content' });
   });
 });

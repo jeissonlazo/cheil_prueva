@@ -12,6 +12,7 @@ import { UserRole } from '../../generated/prisma/enums.js';
 import type { UsersService } from '../users/users.service.js';
 import { AuthService } from './auth.service.js';
 import type { PasswordResetService } from './password-reset.service.js';
+import type { RefreshTokenService } from './refresh-token.service.js';
 
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
 
@@ -45,6 +46,13 @@ describe('AuthService', () => {
     verifyCode: ReturnType<typeof vi.fn>;
     resetPassword: ReturnType<typeof vi.fn>;
   };
+  let refreshTokenService: {
+    issue: ReturnType<typeof vi.fn>;
+    rotate: ReturnType<typeof vi.fn>;
+    revoke: ReturnType<typeof vi.fn>;
+    revokeFamily: ReturnType<typeof vi.fn>;
+    revokeAllForUser: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     usersService = {
@@ -75,11 +83,22 @@ describe('AuthService', () => {
       resetPassword: vi.fn().mockResolvedValue(undefined),
     };
 
+    refreshTokenService = {
+      issue: vi
+        .fn()
+        .mockResolvedValue({ token: 'refresh-token', expiresAt: new Date() }),
+      rotate: vi.fn(),
+      revoke: vi.fn().mockResolvedValue(undefined),
+      revokeFamily: vi.fn().mockResolvedValue(undefined),
+      revokeAllForUser: vi.fn().mockResolvedValue(undefined),
+    };
+
     service = new AuthService(
       usersService as unknown as UsersService,
       jwtService as unknown as JwtService,
       configService as unknown as ConfigService,
       passwordResetService as unknown as PasswordResetService,
+      refreshTokenService as unknown as RefreshTokenService,
     );
   });
 
@@ -119,15 +138,19 @@ describe('AuthService', () => {
       expect(await bcrypt.compare('Password123!', createArg.passwordHash)).toBe(
         true,
       );
-      expect(result.accessToken).toBe('signed.jwt.token');
-      expect(result.tokenType).toBe('Bearer');
-      expect(result.expiresIn).toBe('15m');
+      expect(result.auth.accessToken).toBe('signed.jwt.token');
+      expect(result.auth.tokenType).toBe('Bearer');
+      expect(result.auth.expiresIn).toBe('15m');
       expect(jwtService.signAsync).toHaveBeenCalledWith({
         sub: '11111111-1111-4111-8111-111111111111',
         role: UserRole.USER,
       });
-      expect(result.user).not.toHaveProperty('passwordHash');
-      expect(result.user.role).toBe(UserRole.USER);
+      expect(result.auth.user).not.toHaveProperty('passwordHash');
+      expect(result.auth.user.role).toBe(UserRole.USER);
+      expect(refreshTokenService.issue).toHaveBeenCalledWith(
+        '11111111-1111-4111-8111-111111111111',
+      );
+      expect(result.refreshToken).toBe('refresh-token');
     });
 
     it('rechaza un correo ya registrado con 409', async () => {
@@ -187,10 +210,82 @@ describe('AuthService', () => {
         sub: '11111111-1111-4111-8111-111111111111',
         role: UserRole.USER,
       });
-      expect(result.accessToken).toBe('signed.jwt.token');
-      expect(result.tokenType).toBe('Bearer');
-      expect(result.expiresIn).toBe('15m');
-      expect(result.user).not.toHaveProperty('passwordHash');
+      expect(result.auth.accessToken).toBe('signed.jwt.token');
+      expect(result.auth.tokenType).toBe('Bearer');
+      expect(result.auth.expiresIn).toBe('15m');
+      expect(result.auth.user).not.toHaveProperty('passwordHash');
+      expect(refreshTokenService.issue).toHaveBeenCalledWith(
+        '11111111-1111-4111-8111-111111111111',
+      );
+      expect(result.refreshToken).toBe('refresh-token');
+    });
+  });
+
+  describe('refresh', () => {
+    it('rechaza la renovación si no hay refresh token', async () => {
+      await expect(service.refresh(undefined)).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(refreshTokenService.rotate).not.toHaveBeenCalled();
+    });
+
+    it('rota el token, emite un nuevo access token y devuelve el usuario', async () => {
+      refreshTokenService.rotate.mockResolvedValue({
+        userId: '11111111-1111-4111-8111-111111111111',
+        familyId: '22222222-2222-4222-8222-222222222222',
+        token: 'new-refresh-token',
+        expiresAt: new Date(),
+      });
+      usersService.findById.mockResolvedValue(makeUser());
+
+      const result = await service.refresh('old-refresh-token');
+
+      expect(refreshTokenService.rotate).toHaveBeenCalledWith(
+        'old-refresh-token',
+      );
+      expect(jwtService.signAsync).toHaveBeenCalledWith({
+        sub: '11111111-1111-4111-8111-111111111111',
+        role: UserRole.USER,
+      });
+      expect(result.auth.accessToken).toBe('signed.jwt.token');
+      expect(result.refreshToken).toBe('new-refresh-token');
+      expect(refreshTokenService.revokeFamily).not.toHaveBeenCalled();
+    });
+
+    it('revoca la familia y rechaza si el usuario está inactivo', async () => {
+      refreshTokenService.rotate.mockResolvedValue({
+        userId: '11111111-1111-4111-8111-111111111111',
+        familyId: '22222222-2222-4222-8222-222222222222',
+        token: 'new-refresh-token',
+        expiresAt: new Date(),
+      });
+      usersService.findById.mockResolvedValue(makeUser({ isActive: false }));
+
+      await expect(service.refresh('old-refresh-token')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+      expect(refreshTokenService.revokeFamily).toHaveBeenCalledWith(
+        '22222222-2222-4222-8222-222222222222',
+      );
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
+    });
+
+    it('propaga el 401 cuando el token no es válido', async () => {
+      refreshTokenService.rotate.mockRejectedValue(
+        new UnauthorizedException('Sesión no válida o expirada'),
+      );
+
+      await expect(service.refresh('invalid-token')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+  });
+
+  describe('logout', () => {
+    it('revoca el refresh token recibido', async () => {
+      await service.logout('refresh-token');
+
+      expect(refreshTokenService.revoke).toHaveBeenCalledWith('refresh-token');
     });
   });
 

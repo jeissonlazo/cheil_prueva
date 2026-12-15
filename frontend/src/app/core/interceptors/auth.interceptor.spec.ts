@@ -1,11 +1,19 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { environment } from '../../../environments/environment';
 import { AuthStore } from '../auth/auth.store';
+import type { AuthResponse } from '../auth/models/auth-response.model';
 import type { AuthenticatedUser } from '../auth/models/authenticated-user.model';
+import { AuthService } from '../auth/services/auth.service';
 import { authInterceptor } from './auth.interceptor';
 
 function makeJwt(expSeconds: number): string {
@@ -26,22 +34,33 @@ const user: AuthenticatedUser = {
 };
 
 const validToken = makeJwt(Math.floor(Date.now() / 1000) + 3600);
+const newToken = makeJwt(Math.floor(Date.now() / 1000) + 7200);
+
+const refreshedResponse: AuthResponse = {
+  accessToken: newToken,
+  tokenType: 'Bearer',
+  expiresIn: '15m',
+  user,
+};
 
 describe('authInterceptor', () => {
   let http: HttpClient;
   let httpMock: HttpTestingController;
   let store: AuthStore;
+  let authServiceMock: { refresh: ReturnType<typeof vi.fn> };
   let routerMock: { url: string; navigate: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     sessionStorage.clear();
     routerMock = { url: '/admin', navigate: vi.fn().mockResolvedValue(true) };
+    authServiceMock = { refresh: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: Router, useValue: routerMock },
+        { provide: AuthService, useValue: authServiceMock },
       ],
     });
 
@@ -76,13 +95,15 @@ describe('authInterceptor', () => {
     request.flush({});
   });
 
-  it('no adjunta el token a las rutas públicas de recuperación de contraseña', () => {
+  it('no adjunta el token a las rutas públicas de autenticación', () => {
     store.setSession({ accessToken: validToken, user });
 
     for (const path of [
       '/auth/forgot-password',
       '/auth/verify-reset-code',
       '/auth/reset-password',
+      '/auth/refresh',
+      '/auth/logout',
     ]) {
       http.post(`${environment.apiUrl}${path}`, {}).subscribe();
       const request = httpMock.expectOne(`${environment.apiUrl}${path}`);
@@ -91,14 +112,47 @@ describe('authInterceptor', () => {
     }
   });
 
-  it('ante un 401 limpia la sesión y redirige a /login conservando la URL', () => {
+  it('ante un 401 renueva el token y reintenta la petición original', () => {
     store.setSession({ accessToken: validToken, user });
+    authServiceMock.refresh.mockReturnValue(of(refreshedResponse));
+    let received: unknown;
+
+    http.get(`${environment.apiUrl}/hotels`).subscribe((result) => {
+      received = result;
+    });
+
+    const firstRequest = httpMock.expectOne(`${environment.apiUrl}/hotels`);
+    firstRequest.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    const retryRequest = httpMock.expectOne(`${environment.apiUrl}/hotels`);
+    expect(retryRequest.request.headers.get('Authorization')).toBe(`Bearer ${newToken}`);
+    retryRequest.flush({ items: [] });
+
+    expect(received).toEqual({ items: [] });
+    expect(authServiceMock.refresh).toHaveBeenCalledTimes(1);
+    expect(store.isAuthenticated()).toBe(true);
+    expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
+  it('si el refresh falla limpia la sesión y redirige a /login conservando la URL', () => {
+    store.setSession({ accessToken: validToken, user });
+    authServiceMock.refresh.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 401,
+            statusText: 'Unauthorized',
+            error: { message: 'Sesión no válida o expirada' },
+          }),
+      ),
+    );
 
     http.get(`${environment.apiUrl}/hotels`).subscribe({ error: () => undefined });
 
     const request = httpMock.expectOne(`${environment.apiUrl}/hotels`);
     request.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
+    expect(authServiceMock.refresh).toHaveBeenCalledTimes(1);
     expect(store.isAuthenticated()).toBe(false);
     expect(routerMock.navigate).toHaveBeenCalledWith(['/login'], {
       queryParams: { returnUrl: '/admin' },
@@ -106,7 +160,33 @@ describe('authInterceptor', () => {
     });
   });
 
-  it('ante un 401 estando ya en /login no vuelve a navegar', () => {
+  it('si la petición reintentada vuelve a responder 401 limpia la sesión y redirige', () => {
+    store.setSession({ accessToken: validToken, user });
+    authServiceMock.refresh.mockReturnValue(of(refreshedResponse));
+    let errorStatus: number | undefined;
+
+    http.get(`${environment.apiUrl}/hotels`).subscribe({
+      error: (error: unknown) => {
+        errorStatus = error instanceof HttpErrorResponse ? error.status : undefined;
+      },
+    });
+
+    const firstRequest = httpMock.expectOne(`${environment.apiUrl}/hotels`);
+    firstRequest.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    const retryRequest = httpMock.expectOne(`${environment.apiUrl}/hotels`);
+    retryRequest.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(authServiceMock.refresh).toHaveBeenCalledTimes(1);
+    expect(errorStatus).toBe(401);
+    expect(store.isAuthenticated()).toBe(false);
+    expect(routerMock.navigate).toHaveBeenCalledWith(['/login'], {
+      queryParams: { returnUrl: '/admin' },
+      replaceUrl: true,
+    });
+  });
+
+  it('ante un 401 estando ya en /login no vuelve a navegar ni intenta refresh', () => {
     routerMock.url = '/login';
     store.setSession({ accessToken: validToken, user });
 
@@ -115,7 +195,20 @@ describe('authInterceptor', () => {
     const request = httpMock.expectOne(`${environment.apiUrl}/auth/login`);
     request.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
 
+    expect(authServiceMock.refresh).not.toHaveBeenCalled();
     expect(store.isAuthenticated()).toBe(false);
     expect(routerMock.navigate).not.toHaveBeenCalled();
+  });
+
+  it('no intenta renovar cuando el propio /auth/refresh responde 401', () => {
+    store.setSession({ accessToken: validToken, user });
+
+    http.post(`${environment.apiUrl}/auth/refresh`, null).subscribe({ error: () => undefined });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/refresh`);
+    request.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(authServiceMock.refresh).not.toHaveBeenCalled();
+    expect(store.isAuthenticated()).toBe(false);
   });
 });

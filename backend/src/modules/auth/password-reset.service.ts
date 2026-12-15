@@ -121,6 +121,12 @@ export class PasswordResetService {
       }
 
       await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+
+      // Un cambio de contraseña invalida todas las sesiones activas del usuario.
+      await tx.refreshToken.updateMany({
+        where: { userId: user.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
     });
   }
 

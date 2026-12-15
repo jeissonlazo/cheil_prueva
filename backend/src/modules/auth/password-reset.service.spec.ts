@@ -50,6 +50,7 @@ describe('PasswordResetService', () => {
       updateMany: ReturnType<typeof vi.fn>;
     };
     user: { update: ReturnType<typeof vi.fn> };
+    refreshToken: { updateMany: ReturnType<typeof vi.fn> };
     $transaction: ReturnType<typeof vi.fn>;
   };
   let usersService: { findByEmail: ReturnType<typeof vi.fn> };
@@ -66,6 +67,7 @@ describe('PasswordResetService', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       user: { update: vi.fn().mockResolvedValue({}) },
+      refreshToken: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
       $transaction: vi.fn(),
     };
     prisma.$transaction.mockImplementation((arg: unknown) =>
@@ -291,6 +293,13 @@ describe('PasswordResetService', () => {
       expect(
         await bcrypt.compare('NuevaClave123!', updateArg.data.passwordHash),
       ).toBe(true);
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: {
+          userId: '11111111-1111-4111-8111-111111111111',
+          revokedAt: null,
+        },
+        data: { revokedAt: expect.any(Date) },
+      });
     });
 
     it('no actualiza la contraseña si el código es inválido', async () => {
