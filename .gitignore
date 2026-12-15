@@ -1,0 +1,18 @@
+# Dependencias y artefactos
+node_modules/
+dist/
+coverage/
+.angular/
+
+# Entorno: nunca versionar .env reales (sí .env.example)
+.env
+.env.*
+!.env.example
+
+# Logs y sistema
+*.log
+.DS_Store
+Thumbs.db
+
+# Subidas locales
+uploads/
