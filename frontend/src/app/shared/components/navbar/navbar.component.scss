@@ -1,34 +1,62 @@
-// Enlaces de navegación principal (BEM).
+// Enlaces de navegación principal (BEM): el activo se marca con routerLinkActive.
 .nav-link {
-  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted-foreground);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 150ms ease;
+
+  &:hover,
+  &--active {
+    color: var(--foreground);
+  }
 
   &--active {
-    background-color: var(--muted);
-    color: var(--foreground);
     font-weight: 600;
   }
 }
 
-// Botón destacado de administración (Gestión de hoteles).
-.nav-cta {
+// Acciones de sesión en la barra superior.
+.nav-auth-link {
   display: inline-flex;
   align-items: center;
-  height: 2rem;
+  height: 2.25rem;
   padding: 0 0.75rem;
-  border-radius: calc(var(--radius) - 2px);
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 0.875rem;
+  border-radius: 0.5rem;
+  color: var(--foreground);
+  font-size: 0.9375rem;
   font-weight: 500;
   white-space: nowrap;
   transition: background-color 150ms ease;
 
   &:hover {
-    background-color: color-mix(in oklch, var(--primary), transparent 15%);
+    background-color: var(--muted);
   }
 
-  &:focus-visible,
-  &--active {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+.nav-auth-cta {
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding: 0 1rem;
+  border-radius: 0.5rem;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 150ms ease;
+
+  &:hover {
+    background-color: color-mix(in oklch, var(--primary), transparent 10%);
+  }
+
+  &:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }

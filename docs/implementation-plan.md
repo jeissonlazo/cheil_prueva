@@ -207,6 +207,12 @@ frontend/src/app/
 > - Los endpoints de habitaciones se exponen bajo `/api/v1/hotels/:hotelId/...` (GET público de tipos/disponibilidad y mutaciones ADMIN), no bajo `/api/v1/admin/...`.
 > - Eliminar un tipo con unidades devuelve `409`. `checkIn` no anterior a hoy se valida con la fecha local del servidor mientras `Hotel` no tenga `timezone`.
 
+> **Actualización Fase 5 (implementada):**
+> - `Hotel` añade `ratingAvg` (nullable) y `reviewCount` (default 0), expuestos como `rating` y `reviewCount` en la respuesta. Sin reseñas, `rating` es `null` y `reviewCount` es 0; el módulo de reseñas y los filtros/orden por calificación siguen pendientes.
+> - La respuesta de hotel (listado y detalle) añade `primaryPhotoUrl` con la foto principal o `null`. Se calcula incluyendo la relación `photos` en la misma consulta, sin N+1.
+> - Migración aplicada: `20261215190000_hotel_rating_review_count`. El seed no asigna calificaciones artificiales.
+> - `Hotel` sigue sin `timezone`; la disponibilidad mantiene la validación con la fecha local del servidor.
+
 ### 6.2 Propuesta de `schema.prisma`
 
 ```prisma
@@ -445,6 +451,13 @@ Público `GET /api/v1/hotels`:
 - Endpoint público no acepta `status` (no permite consultar inactivos).
 - Admin `GET /api/v1/admin/hotels` añade `status` (`ACTIVE`/`INACTIVE`) y admite los mismos filtros/orden/paginación.
 - Orden estable: criterio principal + `id`; en `rating`, hoteles sin reseñas al final en ambos sentidos.
+
+> **Actualización Fase 5 (contrato implementado):**
+> - `GET /api/v1/hotels` acepta `search`, `city` (coincidencia parcial insensible a mayúsculas), `sortBy` (`name`, `city`, `createdAt`), `sortOrder` (`asc`, `desc`), `page` y `limit` (máximo 50). Por defecto: `sortBy=name`, `sortOrder=asc`, con desempate por `id`.
+> - `status` solo lo usa el ADMIN en la API; sin token el backend siempre restringe a `ACTIVE`. El catálogo público envía además `status=ACTIVE` para que una sesión ADMIN tampoco muestre inactivos.
+> - Nuevo endpoint público `GET /api/v1/hotels/cities`: ciudades distintas de hoteles activos, ordenadas.
+> - No se implementan `minRating`, `maxRating`, `sortBy=rating`, filtro por precio ni tipo de hotel. `sortBy=rating` responde `400`.
+> - Los endpoints administrativos siguen bajo `/api/v1/hotels` (no existe el prefijo `/api/v1/admin/...`).
 
 ### 7.4 Ejemplos de respuesta
 

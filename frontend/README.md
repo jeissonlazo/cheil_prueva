@@ -110,6 +110,18 @@ Se usa `sessionStorage` (clave `nts.auth.session`) para que la sesión sobreviva
 - Disponibilidad v1 informativa: cuenta unidades `AVAILABLE` de tipos `ACTIVE` con capacidad suficiente; `checkIn < checkOut`, `checkOut` posterior, `checkIn` no anterior a hoy (fecha local del servidor hasta que `Hotel` tenga `timezone`) y `guests >= 1`.
 - El solapamiento de intervalos `[checkIn, checkOut)` está implementado y probado mediante `ReservationAvailabilityProvider` (proveedor vacío en v1, sin tabla `Reservation`). Al incorporar reservas solo se conecta el proveedor.
 
+## Experiencia pública (Fase 5)
+
+- `PublicLayoutComponent` (`src/app/core/layout/public-layout.component.*`) es independiente del shell administrativo y monta las rutas de `src/app/features/public/public.routes.ts`. El panel sigue bajo `/admin` con `AppShellComponent` y `NavbarComponent`; las pantallas de autenticación siguen fuera de ambos layouts.
+- Rutas: `/` (`HomeComponent`), `/hotels` (`HotelCatalogComponent`) y `/hotels/:id` (`HotelDetailComponent`).
+- Portada: hero con buscador por nombre/ciudad, hasta 6 hoteles activos recientes y acceso al catálogo. El buscador navega a `/hotels` conservando `search` y `city` en los query params.
+- Catálogo: búsqueda con debounce, filtro por ciudad (desde `GET /api/v1/hotels/cities`), orden por nombre/ciudad (A–Z/Z–A) o más recientes, paginación de 9 por página y filtros sincronizados con la URL. Incluye estados loading, empty y error con reintento. Las peticiones siempre envían `status=ACTIVE`, incluso con sesión ADMIN.
+- `HotelCardComponent`: portada con `primaryPhotoUrl` o placeholder, nombre, ciudad/país, descripción y “Sin reseñas” cuando no hay reseñas. La calificación solo se renderiza si `rating` no es `null`; no se muestran estrellas ni valores inventados.
+- Ficha: `HotelGalleryComponent` (foto principal primero, miniaturas y placeholder si no hay fotos), `HotelInformationComponent`, `RoomTypeListComponent` (capacidad, camas y precio base) y `AvailabilitySearchComponent` (fechas, huéspedes, tabla informativa y aviso de que no constituye una reserva). Reutiliza `HotelsService`, `HotelPhotosService` y `RoomsService` sin servicios HTTP duplicados.
+- Contrato público de hoteles: la respuesta añade `primaryPhotoUrl`, `rating` (nullable) y `reviewCount`. Los campos de calificación quedan preparados para el futuro módulo de reseñas; no hay filtros ni orden por calificación todavía. Tampoco se añaden filtros de precio o tipo de hotel.
+- En Prisma, `Hotel` incorpora `ratingAvg` y `reviewCount` mediante la migración `20261215190000_hotel_rating_review_count`. La API mantiene la visibilidad administrativa de hoteles/tipos inactivos, pero la experiencia pública los oculta y la ficha valida que el hotel sea `ACTIVE`.
+- Pruebas: specs de `home`, `hotel-catalog`, `hotel-card`, `hotel-catalog-filters`, `hotel-detail`, `hotel-gallery` y `availability-search`, además de `hotels.service` y `app.routes`.
+
 ## Recuperación de contraseña
 
 - Enlace **¿Olvidaste tu contraseña?** en `/login`.
@@ -120,6 +132,7 @@ Se usa `sessionStorage` (clave `nts.auth.session`) para que la sesión sobreviva
 ## Navbar y navegación
 
 - `NavbarComponent` y `UserMenuComponent` viven en `src/app/shared/components/` y se muestran dentro del shell (`src/app/core/layout/app-shell.component.ts`) para las rutas de la aplicación. Las pantallas de autenticación (`/login`, `/register`, `/forgot-password`, `/reset-password`) quedan fuera del shell y no muestran navbar.
+- La experiencia pública (Fase 5) usa `PublicLayoutComponent`, con cabecera y pie propios y `UserMenuComponent` para la sesión autenticada; no usa `NavbarComponent` ni `AppShellComponent`. El panel ADMIN sigue bajo `/admin` con el shell y su navbar.
 - Sin sesión: enlaces **Iniciar sesión** y **Crear cuenta**.
 - Con sesión: menú desplegable con iniciales, nombre, correo y rol; opciones **Inicio** y **Cerrar sesión**.
 - Usuarios `ADMIN`: además ven **Panel** y el botón **Gestión de hoteles** (`/admin/hotels`) en la barra superior (escritorio) y en el menú desplegable (móvil y escritorio).

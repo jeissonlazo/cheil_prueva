@@ -51,6 +51,16 @@
         Inicio
       </a>
 
+      <a
+        cdkMenuItem
+        routerLink="/hotels"
+        routerLinkActive="user-menu__item--active"
+        ariaCurrentWhenActive="page"
+        class="user-menu__item"
+      >
+        Hoteles
+      </a>
+
       @if (store.isAdmin()) {
         <a
           cdkMenuItem

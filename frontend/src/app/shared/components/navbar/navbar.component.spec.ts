@@ -65,6 +65,20 @@ describe('NavbarComponent', () => {
     expect(element.textContent).toContain('NTS Hoteles');
   });
 
+  it('usa el icono de marca y los estilos de acción de sesión del diseño', () => {
+    const fixture = TestBed.createComponent(NavbarComponent);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('header svg')).not.toBeNull();
+    expect(element.querySelector('a[href="/login"]')?.classList.contains('nav-auth-link')).toBe(
+      true,
+    );
+    expect(element.querySelector('a[href="/register"]')?.classList.contains('nav-auth-cta')).toBe(
+      true,
+    );
+  });
+
   it('muestra el menú de usuario a un USER y no las opciones de administración', () => {
     signIn('USER');
     const fixture = TestBed.createComponent(NavbarComponent);
@@ -113,12 +127,12 @@ describe('NavbarComponent', () => {
 
     const homeLink = element.querySelector('a.nav-link[href="/"]') as HTMLElement;
     const panelLink = element.querySelector('a.nav-link[href="/admin"]') as HTMLElement;
-    const hotelsLink = element.querySelector('a.nav-cta[href="/admin/hotels"]') as HTMLElement;
+    const hotelsLink = element.querySelector('a.nav-link[href="/admin/hotels"]') as HTMLElement;
 
     await router.navigateByUrl('/admin/hotels');
     fixture.detectChanges();
 
-    expect(hotelsLink.classList.contains('nav-cta--active')).toBe(true);
+    expect(hotelsLink.classList.contains('nav-link--active')).toBe(true);
     expect(hotelsLink.getAttribute('aria-current')).toBe('page');
     expect(panelLink.classList.contains('nav-link--active')).toBe(false);
     expect(homeLink.classList.contains('nav-link--active')).toBe(false);
@@ -128,7 +142,7 @@ describe('NavbarComponent', () => {
 
     expect(panelLink.classList.contains('nav-link--active')).toBe(true);
     expect(panelLink.getAttribute('aria-current')).toBe('page');
-    expect(hotelsLink.classList.contains('nav-cta--active')).toBe(false);
+    expect(hotelsLink.classList.contains('nav-link--active')).toBe(false);
 
     await router.navigateByUrl('/');
     fixture.detectChanges();
@@ -147,9 +161,9 @@ describe('NavbarComponent', () => {
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    const hotelsLink = element.querySelector('a.nav-cta[href="/admin/hotels"]') as HTMLElement;
+    const hotelsLink = element.querySelector('a.nav-link[href="/admin/hotels"]') as HTMLElement;
     const panelLink = element.querySelector('a.nav-link[href="/admin"]') as HTMLElement;
-    expect(hotelsLink.classList.contains('nav-cta--active')).toBe(true);
+    expect(hotelsLink.classList.contains('nav-link--active')).toBe(true);
     expect(panelLink.classList.contains('nav-link--active')).toBe(false);
   });
 

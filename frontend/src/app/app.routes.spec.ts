@@ -2,7 +2,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { of } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
+import { HotelsService } from './features/hotels/services/hotels.service';
 import { routes } from './app.routes';
 
 describe('rutas principales', () => {
@@ -13,19 +15,44 @@ describe('rutas principales', () => {
 
   async function createHarness(): Promise<RouterTestingHarness> {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), provideHttpClient()],
+      providers: [
+        provideRouter(routes),
+        provideHttpClient(),
+        {
+          provide: HotelsService,
+          useValue: {
+            list: () =>
+              of({
+                items: [],
+                pagination: { page: 1, limit: 6, totalItems: 0, totalPages: 0 },
+              }),
+            listCities: () => of([]),
+          },
+        },
+      ],
     });
     return RouterTestingHarness.create();
   }
 
-  it('muestra el navbar dentro del shell en la landing pública', async () => {
+  it('muestra el layout público independiente en la portada', async () => {
     const harness = await createHarness();
 
     await harness.navigateByUrl('/');
 
     const element = harness.routeNativeElement;
-    expect(element?.tagName.toLowerCase()).toBe('app-shell');
-    expect(element?.querySelector('app-navbar')).not.toBeNull();
+    expect(element?.tagName.toLowerCase()).toBe('app-public-layout');
+    expect(element?.querySelector('app-navbar')).toBeNull();
+    expect(element?.querySelector('app-home')).not.toBeNull();
+  });
+
+  it('muestra el catálogo público dentro del layout público', async () => {
+    const harness = await createHarness();
+
+    await harness.navigateByUrl('/hotels');
+
+    const element = harness.routeNativeElement;
+    expect(element?.tagName.toLowerCase()).toBe('app-public-layout');
+    expect(element?.querySelector('app-hotel-catalog')).not.toBeNull();
   });
 
   it('no muestra el navbar en las pantallas de autenticación', async () => {

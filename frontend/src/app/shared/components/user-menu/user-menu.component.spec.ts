@@ -93,6 +93,7 @@ describe('UserMenuComponent', () => {
     expect(menu).not.toBeNull();
     expect(menu!.textContent).toContain('Usuario');
     expect(menu!.textContent).toContain('Inicio');
+    expect(menu!.textContent).toContain('Hoteles');
     expect(menu!.textContent).toContain('Cerrar sesión');
     expect(menu!.textContent).not.toContain('Gestión de hoteles');
     expect(menu!.textContent).not.toContain('Panel de administración');
@@ -119,6 +120,15 @@ describe('UserMenuComponent', () => {
     logoutButton!.click();
 
     expect(authServiceMock.logout).toHaveBeenCalledTimes(1);
+  });
+
+  it('marca Hoteles como activo en el catálogo y sus subrutas', async () => {
+    await TestBed.inject(Router).navigateByUrl('/hotels/abc');
+    await openMenu('USER');
+
+    const hotelsLink = document.querySelector('.user-menu a[href="/hotels"]') as HTMLElement | null;
+    expect(hotelsLink?.classList.contains('user-menu__item--active')).toBe(true);
+    expect(hotelsLink?.getAttribute('aria-current')).toBe('page');
   });
 
   it('marca la opción activa del menú según la URL actual', async () => {
