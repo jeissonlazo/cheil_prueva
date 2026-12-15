@@ -1,0 +1,61 @@
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import type { Observable } from 'rxjs';
+import { environment } from '../../../../environments/environment';
+import type { HotelFilter } from '../models/hotel-filter.model';
+import type {
+  CreateHotelRequest,
+  Hotel,
+  HotelStatus,
+  UpdateHotelRequest,
+} from '../models/hotel.model';
+import type { PaginatedHotelsResponse } from '../models/hotel-response.model';
+
+@Injectable({ providedIn: 'root' })
+export class HotelsService {
+  private readonly http = inject(HttpClient);
+  private readonly baseUrl = `${environment.apiUrl}/hotels`;
+
+  /**
+   * Lista hoteles. Con sesión ADMIN el backend permite filtrar por estado y ver
+   * inactivos; sin sesión devuelve solo hoteles ACTIVE.
+   */
+  list(filter: HotelFilter): Observable<PaginatedHotelsResponse> {
+    let params = new HttpParams();
+
+    if (filter.search?.trim()) {
+      params = params.set('search', filter.search.trim());
+    }
+    if (filter.status) {
+      params = params.set('status', filter.status);
+    }
+    if (filter.page !== undefined) {
+      params = params.set('page', filter.page);
+    }
+    if (filter.limit !== undefined) {
+      params = params.set('limit', filter.limit);
+    }
+
+    return this.http.get<PaginatedHotelsResponse>(this.baseUrl, { params });
+  }
+
+  getById(id: string): Observable<Hotel> {
+    return this.http.get<Hotel>(`${this.baseUrl}/${id}`);
+  }
+
+  create(payload: CreateHotelRequest): Observable<Hotel> {
+    return this.http.post<Hotel>(this.baseUrl, payload);
+  }
+
+  update(id: string, payload: UpdateHotelRequest): Observable<Hotel> {
+    return this.http.patch<Hotel>(`${this.baseUrl}/${id}`, payload);
+  }
+
+  updateStatus(id: string, status: HotelStatus): Observable<Hotel> {
+    return this.http.patch<Hotel>(`${this.baseUrl}/${id}/status`, { status });
+  }
+
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+}

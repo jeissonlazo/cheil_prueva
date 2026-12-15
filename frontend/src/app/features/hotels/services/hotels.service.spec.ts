@@ -1,0 +1,146 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { environment } from '../../../../environments/environment';
+import type { Hotel } from '../models/hotel.model';
+import type { PaginatedHotelsResponse } from '../models/hotel-response.model';
+import { HotelsService } from './hotels.service';
+
+const hotel: Hotel = {
+  id: '11111111-1111-4111-8111-111111111111',
+  name: 'Hotel Central',
+  description: 'Hotel céntrico',
+  address: 'Calle 10 # 20-30',
+  city: 'Bogotá',
+  country: 'Colombia',
+  status: 'ACTIVE',
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+const paginated: PaginatedHotelsResponse = {
+  items: [hotel],
+  pagination: { page: 1, limit: 10, totalItems: 1, totalPages: 1 },
+};
+
+describe('HotelsService', () => {
+  let service: HotelsService;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(HotelsService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('lista con búsqueda, estado y paginación como query params', () => {
+    let received: PaginatedHotelsResponse | undefined;
+
+    service
+      .list({ search: '  central ', status: 'INACTIVE', page: 2, limit: 20 })
+      .subscribe((result) => {
+        received = result;
+      });
+
+    const request = httpMock.expectOne(
+      (req) => req.url === `${environment.apiUrl}/hotels`,
+    );
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('search')).toBe('central');
+    expect(request.request.params.get('status')).toBe('INACTIVE');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('limit')).toBe('20');
+    request.flush(paginated);
+
+    expect(received).toEqual(paginated);
+  });
+
+  it('omite los parámetros de filtro vacíos', () => {
+    service.list({ search: '   ', page: 1 }).subscribe();
+
+    const request = httpMock.expectOne((req) => req.url === `${environment.apiUrl}/hotels`);
+    expect(request.request.params.keys()).toEqual(['page']);
+    request.flush(paginated);
+  });
+
+  it('obtiene un hotel por id', () => {
+    let received: Hotel | undefined;
+
+    service.getById(hotel.id).subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/hotels/${hotel.id}`);
+    expect(request.request.method).toBe('GET');
+    request.flush(hotel);
+
+    expect(received).toEqual(hotel);
+  });
+
+  it('crea un hotel', () => {
+    const payload = {
+      name: 'Hotel Nuevo',
+      description: null,
+      address: 'Calle 1',
+      city: 'Cali',
+      country: 'Colombia',
+      status: 'ACTIVE' as const,
+    };
+    let received: Hotel | undefined;
+
+    service.create(payload).subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/hotels`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual(payload);
+    request.flush(hotel);
+
+    expect(received).toEqual(hotel);
+  });
+
+  it('actualiza un hotel con PATCH', () => {
+    const payload = { name: 'Hotel Editado', city: 'Medellín' };
+
+    service.update(hotel.id, payload).subscribe();
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/hotels/${hotel.id}`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual(payload);
+    request.flush({ ...hotel, ...payload });
+  });
+
+  it('cambia el estado con el endpoint dedicado', () => {
+    service.updateStatus(hotel.id, 'INACTIVE').subscribe();
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/hotels/${hotel.id}/status`);
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ status: 'INACTIVE' });
+    request.flush({ ...hotel, status: 'INACTIVE' });
+  });
+
+  it('elimina un hotel', () => {
+    let completed = false;
+
+    service.delete(hotel.id).subscribe({
+      complete: () => {
+        completed = true;
+      },
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/hotels/${hotel.id}`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+
+    expect(completed).toBe(true);
+  });
+});

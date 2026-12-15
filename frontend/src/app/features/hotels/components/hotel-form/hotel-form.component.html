@@ -1,0 +1,107 @@
+<form class="hotel-form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+  <hlm-field>
+    <label hlmFieldLabel for="hotel-name">Nombre</label>
+    <input
+      hlmInput
+      id="hotel-name"
+      type="text"
+      name="name"
+      formControlName="name"
+      autocomplete="off"
+      placeholder="Nombre del hotel"
+    />
+    <hlm-field-error validator="required">El nombre es obligatorio.</hlm-field-error>
+    <hlm-field-error validator="maxlength">
+      El nombre no puede superar 150 caracteres.
+    </hlm-field-error>
+  </hlm-field>
+
+  <hlm-field>
+    <label hlmFieldLabel for="hotel-description">Descripción</label>
+    <textarea
+      hlmTextarea
+      id="hotel-description"
+      name="description"
+      formControlName="description"
+      rows="4"
+      placeholder="Descripción del hotel (opcional)"
+    ></textarea>
+    <hlm-field-error validator="maxlength">
+      La descripción no puede superar 5000 caracteres.
+    </hlm-field-error>
+  </hlm-field>
+
+  <hlm-field>
+    <label hlmFieldLabel for="hotel-address">Dirección</label>
+    <input
+      hlmInput
+      id="hotel-address"
+      type="text"
+      name="address"
+      formControlName="address"
+      autocomplete="street-address"
+      placeholder="Calle 10 # 20-30"
+    />
+    <hlm-field-error validator="required">La dirección es obligatoria.</hlm-field-error>
+    <hlm-field-error validator="maxlength">
+      La dirección no puede superar 250 caracteres.
+    </hlm-field-error>
+  </hlm-field>
+
+  <div class="grid gap-5 sm:grid-cols-2">
+    <hlm-field>
+      <label hlmFieldLabel for="hotel-city">Ciudad</label>
+      <input
+        hlmInput
+        id="hotel-city"
+        type="text"
+        name="city"
+        formControlName="city"
+        autocomplete="address-level2"
+        placeholder="Bogotá"
+      />
+      <hlm-field-error validator="required">La ciudad es obligatoria.</hlm-field-error>
+      <hlm-field-error validator="maxlength">
+        La ciudad no puede superar 100 caracteres.
+      </hlm-field-error>
+    </hlm-field>
+
+    <hlm-field>
+      <label hlmFieldLabel for="hotel-country">País</label>
+      <input
+        hlmInput
+        id="hotel-country"
+        type="text"
+        name="country"
+        formControlName="country"
+        autocomplete="country-name"
+        placeholder="Colombia"
+      />
+      <hlm-field-error validator="required">El país es obligatorio.</hlm-field-error>
+      <hlm-field-error validator="maxlength">
+        El país no puede superar 100 caracteres.
+      </hlm-field-error>
+    </hlm-field>
+  </div>
+
+  <hlm-field>
+    <label hlmFieldLabel for="hotel-status">Estado</label>
+    <hlm-native-select selectId="hotel-status" formControlName="status">
+      <option hlmNativeSelectOption value="ACTIVE">Activo</option>
+      <option hlmNativeSelectOption value="INACTIVE">Inactivo</option>
+    </hlm-native-select>
+    <hlm-field-error validator="required">El estado es obligatorio.</hlm-field-error>
+  </hlm-field>
+
+  <div class="hotel-form__actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button hlmBtn type="button" variant="outline" (click)="onCancel()">Cancelar</button>
+    <button hlmBtn type="submit" [disabled]="submitting()">
+      @if (submitting()) {
+        <hlm-spinner aria-label="Guardando hotel" />
+        Guardando...
+      } @else {
+        {{ submitLabel() }}
+      }
+    </button>
+  </div>
+</form>

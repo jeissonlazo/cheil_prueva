@@ -35,8 +35,9 @@ import { AuthService } from '../../../../core/auth/services/auth.service';
             <h2 hlmCardTitle>Bienvenido, {{ store.user()?.firstName }}</h2>
             <p hlmCardDescription>{{ store.user()?.email }}</p>
           </div>
-          <div hlmCardContent>
-            <p class="text-muted-foreground text-sm">
+          <div hlmCardContent class="flex flex-wrap gap-2">
+            <a hlmBtn routerLink="/admin/hotels">Gestionar hoteles</a>
+            <p class="text-muted-foreground w-full text-sm">
               Ruta protegida: solo usuarios con rol ADMIN pueden ver este contenido.
             </p>
           </div>

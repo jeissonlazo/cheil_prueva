@@ -83,3 +83,12 @@ Se usa `sessionStorage` (clave `nts.auth.session`) para que la sesión sobreviva
 2. Frontend: `cd frontend && npm start` → `http://localhost:4200`.
 3. Abrir `http://localhost:4200/login` y entrar con los usuarios del seed (`SEED_ADMIN_*` / `SEED_USER_*` de `backend/.env`).
 4. Pruebas: `npm test`.
+
+## Hoteles (Fase 2)
+
+- Modelos en `src/app/features/hotels/models/` y servicio HTTP en `services/hotels.service.ts`.
+- Componentes: `hotel-filters` (búsqueda con debounce + estado), `hotel-table` (tabla, acciones y confirmación de borrado con Spartan Alert Dialog), `hotel-form` y `hotel-status-badge`.
+- Páginas administrativas (rol `ADMIN`): `/admin/hotels`, `/admin/hotels/new`, `/admin/hotels/:id/edit`.
+- El listado consume `GET /api/v1/hotels?search=&status=&page=&limit=`. Con sesión `ADMIN` el backend incluye inactivos y admite el filtro de estado; sin sesión solo devuelve `ACTIVE` (el filtro `INACTIVE` público responde `400`).
+- Estados: loading (skeleton), empty (Spartan Empty), error con reintento y notificaciones con Spartan Sonner.
+- Seed de 12 hoteles demo (`npm run db:seed` en `backend/`).

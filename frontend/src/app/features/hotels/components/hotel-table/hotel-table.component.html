@@ -1,0 +1,99 @@
+<div hlmTableContainer class="hotel-table rounded-md border">
+  <table hlmTable>
+    <caption hlmCaption class="sr-only">Listado de hoteles</caption>
+    <thead hlmTHead>
+      <tr hlmTr>
+        <th hlmTh>Hotel</th>
+        <th hlmTh>Ubicación</th>
+        <th hlmTh>Estado</th>
+        <th hlmTh class="hidden md:table-cell">Creado</th>
+        <th hlmTh class="text-right">Acciones</th>
+      </tr>
+    </thead>
+    <tbody hlmTBody>
+      @for (hotel of hotels(); track hotel.id) {
+        <tr hlmTr>
+          <td hlmTd class="whitespace-normal">
+            <div class="hotel-table__name font-medium">{{ hotel.name }}</div>
+            @if (hotel.description) {
+              <div class="text-muted-foreground line-clamp-1 text-xs">{{ hotel.description }}</div>
+            }
+          </td>
+          <td hlmTd class="whitespace-normal">
+            <div>{{ hotel.address }}</div>
+            <div class="text-muted-foreground text-xs">{{ hotel.city }}, {{ hotel.country }}</div>
+          </td>
+          <td hlmTd>
+            <app-hotel-status-badge [status]="hotel.status" />
+          </td>
+          <td hlmTd class="text-muted-foreground hidden md:table-cell">
+            {{ hotel.createdAt | date: 'dd/MM/yyyy' }}
+          </td>
+          <td hlmTd>
+            <div class="flex flex-wrap items-center justify-end gap-2">
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                [attr.aria-label]="'Editar ' + hotel.name"
+                (click)="edit.emit(hotel)"
+              >
+                Editar
+              </button>
+
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                size="sm"
+                [disabled]="togglingId() === hotel.id"
+                [attr.aria-label]="(hotel.status === 'ACTIVE' ? 'Desactivar ' : 'Activar ') + hotel.name"
+                (click)="toggleStatus.emit(hotel)"
+              >
+                @if (togglingId() === hotel.id) {
+                  <hlm-spinner aria-label="Cambiando estado" />
+                } @else {
+                  {{ hotel.status === 'ACTIVE' ? 'Desactivar' : 'Activar' }}
+                }
+              </button>
+
+              <hlm-alert-dialog>
+                <button
+                  hlmBtn
+                  hlmAlertDialogTrigger
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  [attr.aria-label]="'Eliminar ' + hotel.name"
+                >
+                  Eliminar
+                </button>
+
+                <hlm-alert-dialog-content *hlmAlertDialogPortal="let ctx">
+                  <hlm-alert-dialog-header>
+                    <h2 hlmAlertDialogTitle>¿Eliminar hotel?</h2>
+                    <p hlmAlertDialogDescription>
+                      Se eliminará «{{ hotel.name }}». Esta acción no se puede deshacer.
+                    </p>
+                  </hlm-alert-dialog-header>
+                  <hlm-alert-dialog-footer>
+                    <button hlmAlertDialogCancel>Cancelar</button>
+                    <button
+                      hlmAlertDialogAction
+                      brnDialogClose
+                      variant="destructive"
+                      (click)="delete.emit(hotel)"
+                    >
+                      Eliminar
+                    </button>
+                  </hlm-alert-dialog-footer>
+                </hlm-alert-dialog-content>
+              </hlm-alert-dialog>
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

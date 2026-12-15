@@ -1,0 +1,80 @@
+<main class="min-h-screen bg-muted/30 p-4 sm:p-8">
+  <div class="mx-auto max-w-6xl space-y-6">
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-semibold tracking-tight">Hoteles</h1>
+        <p class="text-muted-foreground text-sm">Gestiona el catálogo de hoteles.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a hlmBtn variant="outline" routerLink="/admin">Volver al panel</a>
+        <a hlmBtn routerLink="/admin/hotels/new">Crear hotel</a>
+      </div>
+    </header>
+
+    <section hlmCard>
+      <div hlmCardContent class="space-y-4">
+        <app-hotel-filters (filtersChange)="onFiltersChange($event)" />
+
+        @if (errorMessage()) {
+          <div hlmAlert variant="destructive">
+            <h2 hlmAlertTitle>No se pudieron cargar los hoteles</h2>
+            <p hlmAlertDescription>{{ errorMessage() }}</p>
+            <div class="mt-3">
+              <button hlmBtn type="button" variant="outline" size="sm" (click)="retry()">
+                Reintentar
+              </button>
+            </div>
+          </div>
+        } @else if (loading()) {
+          <div class="space-y-2" aria-label="Cargando hoteles">
+            <div hlmSkeleton class="h-10 w-full"></div>
+            <div hlmSkeleton class="h-10 w-full"></div>
+            <div hlmSkeleton class="h-10 w-full"></div>
+          </div>
+        } @else if (hotels().length === 0) {
+          <hlm-empty>
+            <hlm-empty-header>
+              <h2 hlmEmptyTitle>No hay hoteles</h2>
+              <p hlmEmptyDescription>
+                @if (search() || status()) {
+                  No se encontraron hoteles con los filtros actuales.
+                } @else {
+                  Todavía no hay hoteles registrados.
+                }
+              </p>
+            </hlm-empty-header>
+            <div hlmEmptyContent>
+              <a hlmBtn routerLink="/admin/hotels/new">Crear hotel</a>
+            </div>
+          </hlm-empty>
+        } @else {
+          <app-hotel-table
+            [hotels]="hotels()"
+            [togglingId]="togglingId()"
+            (edit)="editHotel($event)"
+            (toggleStatus)="toggleStatus($event)"
+            (delete)="deleteHotel($event)"
+          />
+        }
+
+        @if (totalItems() > 0) {
+          <hlm-numbered-pagination
+            [currentPage]="page()"
+            (currentPageChange)="onPageChange($event)"
+            [itemsPerPage]="limit()"
+            (itemsPerPageChange)="onLimitChange($event)"
+            [totalItems]="totalItems()"
+            [pageSizes]="pageSizes"
+            totalItemsLabel="hoteles"
+            pagesLabel="páginas"
+            previousLabel="Anterior"
+            nextLabel="Siguiente"
+            previousAriaLabel="Página anterior"
+            nextAriaLabel="Página siguiente"
+            pageSizeAriaLabel="Elementos por página"
+          />
+        }
+      </div>
+    </section>
+  </div>
+</main>

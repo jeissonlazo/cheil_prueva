@@ -28,3 +28,88 @@ model User {
 
   @@map("users")
 }
+
+enum HotelStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model Hotel {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String      @db.VarChar(150)
+  description String?     @db.Text
+  address     String      @db.VarChar(250)
+  city        String      @db.VarChar(100)
+  country     String      @db.VarChar(100)
+  status      HotelStatus @default(ACTIVE)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
+
+  photos    HotelPhoto[]
+  roomTypes RoomType[]
+  roomUnits RoomUnit[]
+
+  @@index([status])
+  @@index([name])
+  @@index([createdAt])
+  @@map("hotels")
+}
+
+// Relaciones contempladas para las siguientes etapas (sin API todavía).
+model HotelPhoto {
+  id        String   @id @default(uuid()) @db.Uuid
+  hotelId   String   @map("hotel_id") @db.Uuid
+  url       String   @db.Text
+  altText   String?  @map("alt_text") @db.VarChar(200)
+  sortOrder Int      @default(0) @map("sort_order")
+  isPrimary Boolean  @default(false) @map("is_primary")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  hotel Hotel @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+
+  @@index([hotelId])
+  @@map("hotel_photos")
+}
+
+enum RoomUnitStatus {
+  ACTIVE
+  OUT_OF_SERVICE
+}
+
+model RoomType {
+  id               String   @id @default(uuid()) @db.Uuid
+  hotelId          String   @map("hotel_id") @db.Uuid
+  name             String   @db.VarChar(100)
+  description      String?  @db.Text
+  capacity         Int
+  bedConfiguration String?  @map("bed_configuration") @db.VarChar(150)
+  basePrice        Decimal  @map("base_price") @db.Decimal(12, 2)
+  currency         String   @default("COP") @db.Char(3)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  hotel Hotel      @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  units RoomUnit[]
+
+  @@index([hotelId, isActive])
+  @@map("room_types")
+}
+
+model RoomUnit {
+  id         String         @id @default(uuid()) @db.Uuid
+  hotelId    String         @map("hotel_id") @db.Uuid
+  roomTypeId String         @map("room_type_id") @db.Uuid
+  roomNumber String         @map("room_number") @db.VarChar(20)
+  status     RoomUnitStatus @default(ACTIVE)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz()
+
+  hotel    Hotel    @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  roomType RoomType @relation(fields: [roomTypeId], references: [id], onDelete: Cascade)
+
+  @@unique([hotelId, roomNumber])
+  @@index([roomTypeId, status])
+  @@map("room_units")
+}
