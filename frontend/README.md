@@ -57,3 +57,27 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+## Autenticación (Fase 1)
+
+- Contratos reales de NestJS en `src/app/core/auth/models/`:
+  - `POST /api/v1/auth/login` → `{ accessToken, tokenType: "Bearer", expiresIn: "15m", user }`.
+  - `GET /api/v1/auth/me` → objeto `user` (`id`, `email`, `firstName`, `lastName`, `role`, `isActive`, `createdAt`, `updatedAt`).
+- `AuthService`: login, `getCurrentUser`, `restoreSession` y logout.
+- `AuthStore`: estado con signals (`user`, `accessToken`, `isAuthenticated`, `isAdmin`) y persistencia.
+- `authInterceptor`: añade `Authorization: Bearer` a las peticiones a la API y ante `401` limpia la sesión y redirige a `/login`.
+- `authGuard` y `roleGuard`: protegen rutas; `/admin` requiere `ADMIN` (`data.roles`).
+- `provideAppInitializer` ejecuta `restoreSession()` antes de mostrar rutas, por lo que no se renderiza contenido protegido antes de validar la sesión con `/auth/me`.
+
+### Persistencia de sesión (estrategia temporal)
+
+Se usa `sessionStorage` (clave `nts.auth.session`) para que la sesión sobreviva a la recarga de la pestaña.
+
+**Riesgo:** `sessionStorage` es accesible desde JavaScript, así que un XSS podría robar el token. Para producción se recomienda que el backend entregue el token en una cookie `HttpOnly`, `Secure` y `SameSite` (con protección CSRF), o usar tokens de vida corta con refresh token rotado.
+
+### Probar el flujo
+
+1. Backend: `cd backend && npm run start:dev` (usa Neon).
+2. Frontend: `cd frontend && npm start` → `http://localhost:4200`.
+3. Abrir `http://localhost:4200/login` y entrar con los usuarios del seed (`SEED_ADMIN_*` / `SEED_USER_*` de `backend/.env`).
+4. Pruebas: `npm test`.

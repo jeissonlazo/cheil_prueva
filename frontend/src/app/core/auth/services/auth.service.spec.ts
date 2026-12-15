@@ -1,0 +1,145 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { environment } from '../../../../environments/environment';
+import { AuthStore } from '../auth.store';
+import type { AuthResponse } from '../models/auth-response.model';
+import type { AuthenticatedUser } from '../models/authenticated-user.model';
+import { AuthService } from './auth.service';
+
+function makeJwt(expSeconds: number): string {
+  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payload = btoa(JSON.stringify({ sub: 'user-id', role: 'ADMIN', exp: expSeconds }));
+  return `${header}.${payload}.signature`;
+}
+
+const user: AuthenticatedUser = {
+  id: 'user-id',
+  email: 'admin@nts.local',
+  firstName: 'Admin',
+  lastName: 'NTS',
+  role: 'ADMIN',
+  isActive: true,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+const validToken = makeJwt(Math.floor(Date.now() / 1000) + 3600);
+const expiredToken = makeJwt(Math.floor(Date.now() / 1000) - 60);
+
+describe('AuthService', () => {
+  let service: AuthService;
+  let httpMock: HttpTestingController;
+  let store: AuthStore;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    service = TestBed.inject(AuthService);
+    httpMock = TestBed.inject(HttpTestingController);
+    store = TestBed.inject(AuthStore);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+    sessionStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('inicia sesión, guarda el token y el usuario', () => {
+    const response: AuthResponse = {
+      accessToken: validToken,
+      tokenType: 'Bearer',
+      expiresIn: '15m',
+      user,
+    };
+    let received: AuthResponse | undefined;
+
+    service.login({ email: 'admin@nts.local', password: 'Password123!' }).subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/login`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ email: 'admin@nts.local', password: 'Password123!' });
+    request.flush(response);
+
+    expect(received).toEqual(response);
+    expect(store.isAuthenticated()).toBe(true);
+    expect(store.isAdmin()).toBe(true);
+  });
+
+  it('consulta el usuario actual en /auth/me', () => {
+    let received: AuthenticatedUser | undefined;
+
+    service.getCurrentUser().subscribe((result) => {
+      received = result;
+    });
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/me`);
+    expect(request.request.method).toBe('GET');
+    request.flush(user);
+
+    expect(received).toEqual(user);
+  });
+
+  it('no hace peticiones al restaurar si no hay sesión', async () => {
+    await service.restoreSession();
+
+    httpMock.expectNone(`${environment.apiUrl}/auth/me`);
+    expect(store.isAuthenticated()).toBe(false);
+  });
+
+  it('limpia la sesión local al restaurar un token expirado', async () => {
+    store.setSession({ accessToken: expiredToken, user });
+
+    await service.restoreSession();
+
+    httpMock.expectNone(`${environment.apiUrl}/auth/me`);
+    expect(store.isAuthenticated()).toBe(false);
+  });
+
+  it('restaura la sesión consultando /auth/me y actualiza el usuario', async () => {
+    store.setSession({ accessToken: validToken, user });
+    const updatedUser: AuthenticatedUser = { ...user, firstName: 'Actualizado' };
+
+    const promise = service.restoreSession();
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/me`);
+    request.flush(updatedUser);
+    await promise;
+
+    expect(store.user()?.firstName).toBe('Actualizado');
+    expect(store.isAuthenticated()).toBe(true);
+  });
+
+  it('limpia la sesión si /auth/me falla', async () => {
+    store.setSession({ accessToken: validToken, user });
+
+    const promise = service.restoreSession();
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/me`);
+    request.flush({ message: 'Unauthorized' }, { status: 401, statusText: 'Unauthorized' });
+    await promise;
+
+    expect(store.isAuthenticated()).toBe(false);
+  });
+
+  it('en logout limpia la sesión local, notifica al backend y navega a /login', () => {
+    store.setSession({ accessToken: validToken, user });
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    service.logout();
+
+    expect(store.isAuthenticated()).toBe(false);
+    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+
+    const request = httpMock.expectOne(`${environment.apiUrl}/auth/logout`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.headers.get('Authorization')).toBe(`Bearer ${validToken}`);
+    request.flush(null, { status: 204, statusText: 'No Content' });
+  });
+});

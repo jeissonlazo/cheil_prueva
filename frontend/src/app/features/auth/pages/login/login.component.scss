@@ -1,0 +1,18 @@
+// Estilos propios del login (BEM). El resto se compone con utilidades Tailwind
+// y componentes de Spartan UI.
+.login {
+  &__card {
+    width: 100%;
+    max-width: 28rem;
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
+  &__error {
+    margin-bottom: 1rem;
+  }
+}

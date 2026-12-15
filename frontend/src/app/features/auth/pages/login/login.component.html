@@ -1,0 +1,74 @@
+<main class="login flex min-h-screen items-center justify-center bg-muted/30 p-4 sm:p-6">
+  <section hlmCard class="login__card">
+    <div hlmCardHeader>
+      <span hlmBadge variant="secondary" class="w-fit">NTS Hoteles</span>
+      <h1 hlmCardTitle class="text-2xl">Iniciar sesión</h1>
+      <p hlmCardDescription>Accede con tu cuenta para gestionar los hoteles.</p>
+    </div>
+
+    <div hlmCardContent>
+      @if (errorMessage()) {
+        <div hlmAlert variant="destructive" class="login__error">
+          <h2 hlmAlertTitle>No se pudo iniciar sesión</h2>
+          <p hlmAlertDescription>{{ errorMessage() }}</p>
+        </div>
+      }
+
+      <form class="login__form" [formGroup]="form" (ngSubmit)="onSubmit()" novalidate>
+        <hlm-field>
+          <label hlmFieldLabel for="email">Correo electrónico</label>
+          <input
+            hlmInput
+            id="email"
+            type="email"
+            name="email"
+            formControlName="email"
+            autocomplete="email"
+            placeholder="tu@correo.com"
+          />
+          <hlm-field-error validator="required">
+            El correo electrónico es obligatorio.
+          </hlm-field-error>
+          <hlm-field-error validator="email">
+            Ingresa un correo electrónico válido.
+          </hlm-field-error>
+          <hlm-field-error validator="maxlength">
+            El correo no puede superar 180 caracteres.
+          </hlm-field-error>
+        </hlm-field>
+
+        <hlm-field>
+          <label hlmFieldLabel for="password">Contraseña</label>
+          <input
+            hlmInput
+            id="password"
+            type="password"
+            name="password"
+            formControlName="password"
+            autocomplete="current-password"
+            placeholder="Tu contraseña"
+          />
+          <hlm-field-error validator="required">
+            La contraseña es obligatoria.
+          </hlm-field-error>
+          <hlm-field-error validator="maxlength">
+            La contraseña no puede superar 72 caracteres.
+          </hlm-field-error>
+        </hlm-field>
+
+        <button hlmBtn type="submit" class="w-full" [disabled]="isSubmitting()">
+          @if (isSubmitting()) {
+            <hlm-spinner aria-label="Iniciando sesión" />
+            Iniciando sesión...
+          } @else {
+            Iniciar sesión
+          }
+        </button>
+      </form>
+    </div>
+
+    <div hlmCardFooter class="justify-center">
+      <a hlmBtn variant="link" routerLink="/">Volver al inicio</a>
+    </div>
+  </section>
+</main>

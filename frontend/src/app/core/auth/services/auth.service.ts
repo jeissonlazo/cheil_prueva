@@ -1,0 +1,73 @@
+import { HttpClient } from '@angular/common/http';
+import { inject, Injectable } from '@angular/core';
+import { Router } from '@angular/router';
+import { firstValueFrom, type Observable, tap } from 'rxjs';
+import { environment } from '../../../../environments/environment';
+import { AuthStore } from '../auth.store';
+import type { AuthResponse } from '../models/auth-response.model';
+import type { AuthenticatedUser } from '../models/authenticated-user.model';
+import type { LoginRequest } from '../models/login-request.model';
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly http = inject(HttpClient);
+  private readonly store = inject(AuthStore);
+  private readonly router = inject(Router);
+  private readonly authUrl = `${environment.apiUrl}/auth`;
+
+  login(credentials: LoginRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.authUrl}/login`, credentials).pipe(
+      tap((response) => {
+        this.store.setSession({
+          accessToken: response.accessToken,
+          user: response.user,
+        });
+      }),
+    );
+  }
+
+  getCurrentUser(): Observable<AuthenticatedUser> {
+    return this.http.get<AuthenticatedUser>(`${this.authUrl}/me`);
+  }
+
+  /**
+   * Valida con el backend la sesión guardada (al recargar la aplicación).
+   * Se ejecuta como app initializer antes de mostrar cualquier ruta.
+   */
+  async restoreSession(): Promise<void> {
+    if (!this.store.isAuthenticated()) {
+      return;
+    }
+
+    if (this.store.isTokenExpired()) {
+      this.store.clear();
+      return;
+    }
+
+    try {
+      const user = await firstValueFrom(this.getCurrentUser());
+      this.store.updateUser(user);
+    } catch {
+      this.store.clear();
+    }
+  }
+
+  /**
+   * Limpia la sesión local de inmediato y notifica al backend (best-effort).
+   * El JWT es sin estado: el backend no lo revoca.
+   */
+  logout(): void {
+    const token = this.store.accessToken();
+    this.store.clear();
+
+    if (token) {
+      this.http
+        .post<void>(`${this.authUrl}/logout`, null, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        .subscribe({ error: () => undefined });
+    }
+
+    void this.router.navigate(['/login']);
+  }
+}

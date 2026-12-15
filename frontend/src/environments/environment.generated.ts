@@ -10,6 +10,6 @@ export const generatedEnvironment = {
     "image/png",
     "image/webp"
   ],
-  "cloudinaryCloudName": "",
+  "cloudinaryCloudName": "Root",
   "cloudinaryUploadPreset": ""
 } as const;
