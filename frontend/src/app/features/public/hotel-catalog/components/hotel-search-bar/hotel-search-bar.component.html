@@ -1,4 +1,4 @@
-<div class="w-full">
+<div class="w-full mb-8">
   @if (showTypeTabs()) {
     <div
       class="bg-muted mb-4 inline-flex max-w-full flex-wrap items-center gap-1 rounded-xl p-1"
@@ -122,15 +122,5 @@
     <p class="text-destructive mt-2 text-sm" role="alert">
       La fecha de salida debe ser posterior a la fecha de entrada.
     </p>
-  }
-
-  @if (form.controls.checkIn.value || form.controls.checkOut.value) {
-    <button
-      type="button"
-      class="text-muted-foreground hover:text-foreground mt-2 text-xs underline underline-offset-2"
-      (click)="clearDates()"
-    >
-      Buscar sin fechas
-    </button>
   }
 </div>

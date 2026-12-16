@@ -130,7 +130,7 @@
 
     @if (typeOptions().length > 0) {
       <fieldset class="hotel-filters__section">
-        <legend class="hotel-filters__legend">Tipo de alojamiento</legend>
+        <legend class="hotel-filters__legend mb-4">Tipo de alojamiento</legend>
         <div class="hotel-filters__options">
           @for (option of typeOptions(); track option.value) {
             <label class="hotel-filters__option">
@@ -149,7 +149,7 @@
 
     @if (starCategories().length > 0) {
       <fieldset class="hotel-filters__section">
-        <legend class="hotel-filters__legend">Categoría</legend>
+        <legend class="hotel-filters__legend mb-4">Categoría</legend>
         <div class="hotel-filters__chips">
           @for (category of starCategories(); track category) {
             <button
@@ -173,7 +173,7 @@
 
     @if (guestScoreThresholds().length > 0) {
       <fieldset class="hotel-filters__section">
-        <legend class="hotel-filters__legend">Puntuación de huéspedes</legend>
+        <legend class="hotel-filters__legend mb-4">Puntuación de huéspedes</legend>
         <div class="hotel-filters__chips">
           @for (score of guestScoreThresholds(); track score) {
             <button
@@ -197,7 +197,7 @@
 
     @if (amenities().length > 0) {
       <fieldset class="hotel-filters__section">
-        <legend class="hotel-filters__legend">Servicios</legend>
+        <legend class="hotel-filters__legend mb-4">Servicios</legend>
         <div class="hotel-filters__options">
           @for (amenity of amenities(); track amenity.code) {
             <label class="hotel-filters__option">
