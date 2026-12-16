@@ -7,18 +7,18 @@
       <div class="public-home__hero-overlay" aria-hidden="true"></div>
 
       <div class="public-home__hero-content">
-        <p class="public-home__eyebrow">Hoteles activos · Disponibilidad por fechas</p>
-        <h1 class="public-home__title">
-          Encuentra tu próximo hotel y consulta su disponibilidad.
-        </h1>
+        <h1 class="public-home__title">Encuentra tu próximo hotel</h1>
         <p class="public-home__subtitle">
-          Explora hoteles activos, conoce sus tipos de habitación y consulta disponibilidad por
-          fechas antes de planear tu viaje.
+          Elige tu destino, fechas y huéspedes para encontrar el alojamiento ideal.
         </p>
       </div>
 
       <div class="public-home__search">
-        <app-home-search [cities]="cities()" (searchSubmit)="onSearch($event)" />
+        <app-hotel-search-bar
+          [cities]="cities()"
+          [initialCriteria]="initialSearchCriteria"
+          (searchSubmit)="onSearch($event)"
+        />
       </div>
     </section>
   </div>
@@ -27,9 +27,9 @@
     <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div class="space-y-1">
         <p class="text-primary text-sm font-medium">Explora</p>
-        <h2 class="text-2xl font-semibold tracking-tight">Hoteles activos</h2>
+        <h2 class="text-2xl font-semibold tracking-tight">Alojamientos activos</h2>
         <p class="text-muted-foreground text-sm">
-          Una selección de los hoteles publicados más recientemente.
+          Una selección de los alojamientos publicados más recientemente.
         </p>
       </div>
       <a hlmBtn variant="outline" routerLink="/hotels">Ver catálogo completo</a>
@@ -62,8 +62,8 @@
     } @else if (hotels().length === 0) {
       <hlm-empty>
         <hlm-empty-header>
-          <h2 hlmEmptyTitle>No hay hoteles activos por ahora</h2>
-          <p hlmEmptyDescription>Vuelve más tarde para descubrir nuevos hoteles.</p>
+          <h2 hlmEmptyTitle>No hay alojamientos activos por ahora</h2>
+          <p hlmEmptyDescription>Vuelve más tarde para descubrir nuevos alojamientos.</p>
         </hlm-empty-header>
       </hlm-empty>
     } @else {
@@ -75,7 +75,7 @@
 
       @if (totalHotels() > hotels().length) {
         <div class="mt-8 text-center">
-          <a hlmBtn routerLink="/hotels">Ver los {{ totalHotels() }} hoteles activos</a>
+          <a hlmBtn routerLink="/hotels">Ver los {{ totalHotels() }} alojamientos activos</a>
         </div>
       }
     }

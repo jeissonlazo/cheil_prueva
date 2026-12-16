@@ -163,7 +163,7 @@ describe('RoomsService', () => {
     deleteRequest.flush(null, { status: 204, statusText: 'No Content' });
   });
 
-  it('consulta la disponibilidad por fechas y huéspedes', () => {
+  it('consulta la disponibilidad por fechas, huéspedes y habitaciones', () => {
     let received: unknown;
 
     service
@@ -171,6 +171,7 @@ describe('RoomsService', () => {
         checkIn: '2099-01-10',
         checkOut: '2099-01-12',
         guests: 2,
+        rooms: 2,
       })
       .subscribe((result) => {
         received = result;
@@ -185,12 +186,14 @@ describe('RoomsService', () => {
     expect(request.request.params.get('checkIn')).toBe('2099-01-10');
     expect(request.request.params.get('checkOut')).toBe('2099-01-12');
     expect(request.request.params.get('guests')).toBe('2');
+    expect(request.request.params.get('rooms')).toBe('2');
 
     const body = {
       hotelId,
       checkIn: '2099-01-10',
       checkOut: '2099-01-12',
       guests: 2,
+      rooms: 2,
       roomTypes: [],
     };
     request.flush(body);

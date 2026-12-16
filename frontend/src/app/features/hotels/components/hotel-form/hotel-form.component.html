@@ -85,6 +85,35 @@
   </div>
 
   <hlm-field>
+    <label hlmFieldLabel for="hotel-property-type">Tipo de alojamiento</label>
+    <hlm-native-select selectId="hotel-property-type" formControlName="propertyType">
+      @for (option of propertyTypeOptions; track option.value) {
+        <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
+      }
+    </hlm-native-select>
+    <hlm-field-error validator="required">El tipo de alojamiento es obligatorio.</hlm-field-error>
+  </hlm-field>
+
+  <hlm-field>
+    <label hlmFieldLabel for="hotel-amenities">Amenidades</label>
+    <input
+      hlmInput
+      id="hotel-amenities"
+      type="text"
+      name="amenities"
+      formControlName="amenities"
+      autocomplete="off"
+      placeholder="Wi-Fi, Desayuno, Piscina"
+    />
+    <p class="text-muted-foreground text-sm">
+      Sepáralas con comas. Se muestran en la tarjeta pública del hotel.
+    </p>
+    <hlm-field-error validator="maxlength">
+      Las amenidades no pueden superar 1000 caracteres.
+    </hlm-field-error>
+  </hlm-field>
+
+  <hlm-field>
     <label hlmFieldLabel for="hotel-status">Estado</label>
     <hlm-native-select selectId="hotel-status" formControlName="status">
       <option hlmNativeSelectOption value="ACTIVE">Activo</option>

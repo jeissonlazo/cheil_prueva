@@ -1,8 +1,13 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../../database/prisma.service.js';
-import { HotelStatus } from '../../generated/prisma/enums.js';
+import {
+  HotelPropertyType,
+  HotelStatus,
+  RoomTypeStatus,
+} from '../../generated/prisma/enums.js';
 import type { CloudinaryService } from '../hotel-photos/cloudinary.service.js';
+import type { AvailabilityService } from '../rooms/availability/availability.service.js';
 import { HotelsService } from './hotels.service.js';
 
 const createdAt = new Date('2026-01-01T00:00:00.000Z');
@@ -14,10 +19,13 @@ type HotelFixture = {
   address: string;
   city: string;
   country: string;
+  propertyType: HotelPropertyType;
+  amenities: string[];
   status: HotelStatus;
   ratingAvg: number | null;
   reviewCount: number;
   photos?: Array<{ url: string }>;
+  roomTypes?: Array<{ basePrice: number; currency: string }>;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -30,10 +38,13 @@ function makeHotel(overrides: Partial<HotelFixture> = {}): HotelFixture {
     address: 'Calle 10 # 20-30',
     city: 'Bogotá',
     country: 'Colombia',
+    propertyType: HotelPropertyType.HOTEL,
+    amenities: [],
     status: HotelStatus.ACTIVE,
     ratingAvg: null,
     reviewCount: 0,
     photos: [],
+    roomTypes: [],
     createdAt,
     updatedAt: createdAt,
     ...overrides,
@@ -59,6 +70,9 @@ describe('HotelsService', () => {
   let cloudinary: {
     deleteImages: ReturnType<typeof vi.fn>;
   };
+  let availabilityService: {
+    findAvailableHotelIds: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
     prisma = {
@@ -79,9 +93,13 @@ describe('HotelsService', () => {
       Promise.all(operations),
     );
     cloudinary = { deleteImages: vi.fn().mockResolvedValue(undefined) };
+    availabilityService = {
+      findAvailableHotelIds: vi.fn().mockResolvedValue(new Set<string>()),
+    };
     service = new HotelsService(
       prisma as unknown as PrismaService,
       cloudinary as unknown as CloudinaryService,
+      availabilityService as unknown as AvailabilityService,
     );
   });
 
@@ -104,10 +122,47 @@ describe('HotelsService', () => {
           address: 'Calle 1',
           city: 'Cali',
           country: 'Colombia',
+          propertyType: HotelPropertyType.HOTEL,
+          amenities: [],
           status: HotelStatus.ACTIVE,
         },
       });
       expect(result.name).toBe('Hotel Nuevo');
+    });
+
+    it('normaliza las amenidades, eliminando vacíos y duplicados', async () => {
+      prisma.hotel.create.mockResolvedValue(makeHotel({ amenities: ['Piscina', 'Wi-Fi'] }));
+
+      await service.create({
+        name: 'Hotel Nuevo',
+        address: 'Calle 1',
+        city: 'Cali',
+        country: 'Colombia',
+        amenities: ['  Piscina ', 'piscina', '', 'Wi-Fi'],
+      });
+
+      expect(prisma.hotel.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ amenities: ['Piscina', 'Wi-Fi'] }),
+      });
+    });
+
+    it('guarda el tipo de alojamiento recibido', async () => {
+      prisma.hotel.create.mockResolvedValue(
+        makeHotel({ propertyType: HotelPropertyType.RESORT }),
+      );
+
+      await service.create({
+        name: 'Resort Nuevo',
+        description: 'Resort de prueba',
+        address: 'Calle 2',
+        city: 'Cartagena',
+        country: 'Colombia',
+        propertyType: HotelPropertyType.RESORT,
+      });
+
+      expect(prisma.hotel.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ propertyType: HotelPropertyType.RESORT }),
+      });
     });
 
     it('respeta el estado recibido y guarda null si la descripción está vacía', async () => {
@@ -205,12 +260,95 @@ describe('HotelsService', () => {
       );
     });
 
+    it('filtra por destino (nombre o ciudad) y tipo de alojamiento', async () => {
+      await service.findAll(
+        { destination: '  caribe ', propertyType: HotelPropertyType.RESORT },
+        false,
+      );
+
+      expect(prisma.hotel.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { name: { contains: 'caribe', mode: 'insensitive' } },
+              { city: { contains: 'caribe', mode: 'insensitive' } },
+            ],
+            propertyType: HotelPropertyType.RESORT,
+            status: HotelStatus.ACTIVE,
+          },
+        }),
+      );
+    });
+
+    it('filtra por disponibilidad antes de paginar y conserva el orden', async () => {
+      const hotelA = makeHotel({ id: 'hotel-a', name: 'Hotel A' });
+      const hotelB = makeHotel({ id: 'hotel-b', name: 'Hotel B' });
+      const hotelC = makeHotel({ id: 'hotel-c', name: 'Hotel C' });
+      prisma.hotel.findMany
+        .mockResolvedValueOnce([{ id: hotelA.id }, { id: hotelB.id }, { id: hotelC.id }])
+        .mockResolvedValueOnce([hotelA, hotelC]);
+      availabilityService.findAvailableHotelIds.mockResolvedValue(
+        new Set([hotelA.id, hotelC.id]),
+      );
+
+      const result = await service.findAll(
+        {
+          checkIn: '2099-01-10',
+          checkOut: '2099-01-12',
+          adults: 2,
+          children: 1,
+          rooms: 2,
+          page: 1,
+          limit: 2,
+        },
+        false,
+      );
+
+      expect(prisma.hotel.findMany).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          where: { status: HotelStatus.ACTIVE },
+          orderBy: [{ name: 'asc' }, { id: 'asc' }],
+          select: { id: true },
+        }),
+      );
+      expect(availabilityService.findAvailableHotelIds).toHaveBeenCalledWith(
+        [hotelA.id, hotelB.id, hotelC.id],
+        {
+          checkIn: '2099-01-10',
+          checkOut: '2099-01-12',
+          guests: 3,
+          rooms: 2,
+        },
+      );
+      expect(prisma.hotel.findMany).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ where: { id: { in: [hotelA.id, hotelC.id] } } }),
+      );
+      expect(result.items.map((hotel) => hotel.id)).toEqual([hotelA.id, hotelC.id]);
+      expect(result.pagination).toEqual({
+        page: 1,
+        limit: 2,
+        totalItems: 2,
+        totalPages: 1,
+      });
+    });
+
+    it('exige que checkIn y checkOut se envíen juntos', async () => {
+      await expect(
+        service.findAll({ checkIn: '2099-01-10' }, false),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.hotel.findMany).not.toHaveBeenCalled();
+    });
+
     it('incluye la portada y mapea calificación y número de reseñas', async () => {
       prisma.hotel.findMany.mockResolvedValue([
         makeHotel({
           ratingAvg: 4.5,
           reviewCount: 8,
+          amenities: ['Piscina', 'Wi-Fi'],
           photos: [{ url: 'https://res.cloudinary.com/demo/cover.jpg' }],
+          roomTypes: [{ basePrice: 180000, currency: 'COP' }],
         }),
       ]);
 
@@ -219,7 +357,10 @@ describe('HotelsService', () => {
       expect(result.items[0]).toMatchObject({
         rating: 4.5,
         reviewCount: 8,
+        amenities: ['Piscina', 'Wi-Fi'],
         primaryPhotoUrl: 'https://res.cloudinary.com/demo/cover.jpg',
+        priceFrom: 180000,
+        currency: 'COP',
       });
       expect(prisma.hotel.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -227,6 +368,12 @@ describe('HotelsService', () => {
             photos: {
               select: { url: true },
               orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
+              take: 1,
+            },
+            roomTypes: {
+              where: { status: RoomTypeStatus.ACTIVE },
+              select: { basePrice: true, currency: true },
+              orderBy: { basePrice: 'asc' },
               take: 1,
             },
           },
@@ -294,6 +441,32 @@ describe('HotelsService', () => {
         data: { name: 'Nombre Nuevo', description: null, city: 'Cali' },
       });
       expect(result.description).toBeNull();
+    });
+
+    it('actualiza el tipo de alojamiento', async () => {
+      prisma.hotel.findUnique.mockResolvedValue(makeHotel());
+      prisma.hotel.update.mockResolvedValue(
+        makeHotel({ propertyType: HotelPropertyType.APARTMENT }),
+      );
+
+      await service.update('id', { propertyType: HotelPropertyType.APARTMENT });
+
+      expect(prisma.hotel.update).toHaveBeenCalledWith({
+        where: { id: 'id' },
+        data: { propertyType: HotelPropertyType.APARTMENT },
+      });
+    });
+
+    it('actualiza las amenidades normalizadas', async () => {
+      prisma.hotel.findUnique.mockResolvedValue(makeHotel());
+      prisma.hotel.update.mockResolvedValue(makeHotel({ amenities: ['Spa'] }));
+
+      await service.update('id', { amenities: [' Spa ', 'spa', ''] });
+
+      expect(prisma.hotel.update).toHaveBeenCalledWith({
+        where: { id: 'id' },
+        data: { amenities: ['Spa'] },
+      });
     });
 
     it('lanza 404 si el hotel no existe', async () => {

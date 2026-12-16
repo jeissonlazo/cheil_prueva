@@ -23,6 +23,7 @@ const availability: RoomAvailabilityResponse = {
   checkIn: '2027-02-01',
   checkOut: '2027-02-03',
   guests: 3,
+  rooms: 1,
   roomTypes: [
     {
       roomTypeId: 'type-1',
@@ -68,13 +69,14 @@ describe('AvailabilitySearchComponent', () => {
 
   function fillForm(
     fixture: ReturnType<typeof createComponent>,
-    values: { checkIn: string; checkOut: string; guests: number },
+    values: { checkIn: string; checkOut: string; guests: number; rooms?: number },
   ): void {
     const api = fixture.componentInstance as unknown as AvailabilitySearchTestApi;
     api.availabilityForm.patchValue({
       checkIn: parseLocalDate(values.checkIn),
       checkOut: parseLocalDate(values.checkOut),
       guests: values.guests,
+      rooms: values.rooms ?? 1,
     });
     fixture.detectChanges();
   }
@@ -174,14 +176,56 @@ describe('AvailabilitySearchComponent', () => {
       checkIn: '2027-02-01',
       checkOut: '2027-02-03',
       guests: 3,
+      rooms: 1,
     });
     expect(fixture.nativeElement.textContent).toContain(
-      'Del 2027-02-01 al 2027-02-03 para 3 huéspedes.',
+      'Del 2027-02-01 al 2027-02-03 para 3 huéspedes en 1 habitación.',
     );
     expect(fixture.nativeElement.textContent).toContain('Estándar');
     expect(fixture.nativeElement.textContent).toContain('Suite');
     expect(fixture.nativeElement.textContent).toContain('Disponibles');
     expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(2);
+  });
+
+  it('envía las habitaciones seleccionadas', () => {
+    const fixture = createComponent();
+    fillForm(fixture, {
+      checkIn: '2027-02-01',
+      checkOut: '2027-02-03',
+      guests: 4,
+      rooms: 2,
+    });
+
+    submit(fixture);
+
+    expect(roomsService.getAvailability).toHaveBeenCalledWith(hotelId, {
+      checkIn: '2027-02-01',
+      checkOut: '2027-02-03',
+      guests: 4,
+      rooms: 2,
+    });
+  });
+
+  it('prellena y consulta automáticamente si recibe una búsqueda previa', () => {
+    const fixture = TestBed.createComponent(AvailabilitySearchComponent);
+    fixture.componentRef.setInput('hotelId', hotelId);
+    fixture.componentRef.setInput('initialQuery', {
+      checkIn: '2099-01-10',
+      checkOut: '2099-01-12',
+      guests: 4,
+      rooms: 2,
+    });
+    fixture.detectChanges();
+
+    expect(roomsService.getAvailability).toHaveBeenCalledWith(hotelId, {
+      checkIn: '2099-01-10',
+      checkOut: '2099-01-12',
+      guests: 4,
+      rooms: 2,
+    });
+    const api = fixture.componentInstance as unknown as AvailabilitySearchTestApi;
+    expect(api.availabilityForm.controls['guests'].value).toBe(4);
+    expect(api.availabilityForm.controls['rooms'].value).toBe(2);
   });
 
   it('muestra el error del servidor', () => {

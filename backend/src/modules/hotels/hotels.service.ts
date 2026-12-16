@@ -1,8 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { HotelStatus } from '../../generated/prisma/enums.js';
+import {
+  HotelPropertyType,
+  HotelStatus,
+  RoomTypeStatus,
+} from '../../generated/prisma/enums.js';
 import { CloudinaryService } from '../hotel-photos/cloudinary.service.js';
+import { AvailabilityService } from '../rooms/availability/availability.service.js';
 import type { CreateHotelDto } from './dto/create-hotel.dto.js';
 import { toHotelResponse } from './dto/hotel-response.dto.js';
 import type { HotelResponseDto, PaginatedHotelsResponse } from './dto/hotel-response.dto.js';
@@ -18,11 +23,50 @@ function normalizeDescription(description: string | null | undefined): string | 
   return trimmed.length > 0 ? trimmed : null;
 }
 
+function normalizeAmenities(amenities: string[] | undefined): string[] {
+  if (!amenities) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+
+  for (const rawAmenity of amenities) {
+    const amenity = rawAmenity.trim();
+    if (!amenity) {
+      continue;
+    }
+    const key = amenity.toLocaleLowerCase('es');
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    normalized.push(amenity);
+  }
+
+  return normalized;
+}
+
 @Injectable()
 export class HotelsService {
+  private readonly cardInclude = {
+    photos: {
+      select: { url: true },
+      orderBy: [{ isPrimary: 'desc' as const }, { sortOrder: 'asc' as const }],
+      take: 1,
+    },
+    roomTypes: {
+      where: { status: RoomTypeStatus.ACTIVE },
+      select: { basePrice: true, currency: true },
+      orderBy: { basePrice: 'asc' as const },
+      take: 1,
+    },
+  } satisfies Prisma.HotelInclude;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly cloudinaryService: CloudinaryService,
+    private readonly availabilityService: AvailabilityService,
   ) {}
 
   async create(dto: CreateHotelDto): Promise<HotelResponseDto> {
@@ -33,6 +77,8 @@ export class HotelsService {
         address: dto.address.trim(),
         city: dto.city.trim(),
         country: dto.country.trim(),
+        propertyType: dto.propertyType ?? HotelPropertyType.HOTEL,
+        amenities: normalizeAmenities(dto.amenities),
         status: dto.status ?? HotelStatus.ACTIVE,
       },
     });
@@ -56,12 +102,31 @@ export class HotelsService {
     const limit = query.limit ?? 10;
     const search = query.search?.trim();
     const city = query.city?.trim();
+    const destination = query.destination?.trim();
+    const checkIn = query.checkIn?.trim();
+    const checkOut = query.checkOut?.trim();
+    const adults = query.adults ?? 1;
+    const children = query.children ?? 0;
+    const rooms = query.rooms ?? 1;
     const sortBy = query.sortBy ?? 'name';
     const sortOrder = query.sortOrder ?? 'asc';
+
+    if (Boolean(checkIn) !== Boolean(checkOut)) {
+      throw new BadRequestException('checkIn y checkOut deben enviarse juntos');
+    }
 
     const where = {
       ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
       ...(city ? { city: { contains: city, mode: 'insensitive' as const } } : {}),
+      ...(destination
+        ? {
+            OR: [
+              { name: { contains: destination, mode: 'insensitive' as const } },
+              { city: { contains: destination, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+      ...(query.propertyType ? { propertyType: query.propertyType } : {}),
       ...(isAdmin
         ? query.status
           ? { status: query.status }
@@ -76,16 +141,56 @@ export class HotelsService {
           ? [{ createdAt: sortOrder }, { id: 'asc' }]
           : [{ name: sortOrder }, { id: 'asc' }];
 
+    if (checkIn && checkOut) {
+      // La disponibilidad debe filtrarse antes de paginar: no basta con
+      // aplicar el filtro sobre la página ya recortada.
+      const candidates = await this.prisma.hotel.findMany({
+        where,
+        orderBy,
+        select: { id: true },
+      });
+      const availableHotelIds = await this.availabilityService.findAvailableHotelIds(
+        candidates.map((hotel) => hotel.id),
+        {
+          checkIn,
+          checkOut,
+          guests: adults + children,
+          rooms,
+        },
+      );
+      const filteredIds = candidates
+        .map((hotel) => hotel.id)
+        .filter((id) => availableHotelIds.has(id));
+      const totalItems = filteredIds.length;
+      const skip = (page - 1) * limit;
+      const pageIds = filteredIds.slice(skip, skip + limit);
+      const pageHotels =
+        pageIds.length > 0
+          ? await this.prisma.hotel.findMany({
+              where: { id: { in: pageIds } },
+              include: this.cardInclude,
+            })
+          : [];
+      const hotelsById = new Map(pageHotels.map((hotel) => [hotel.id, hotel]));
+
+      return {
+        items: pageIds.flatMap((id) => {
+          const hotel = hotelsById.get(id);
+          return hotel ? [toHotelResponse(hotel)] : [];
+        }),
+        pagination: {
+          page,
+          limit,
+          totalItems,
+          totalPages: Math.ceil(totalItems / limit),
+        },
+      };
+    }
+
     const [hotels, totalItems] = await this.prisma.$transaction([
       this.prisma.hotel.findMany({
         where,
-        include: {
-          photos: {
-            select: { url: true },
-            orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
-            take: 1,
-          },
-        },
+        include: this.cardInclude,
         orderBy,
         skip: (page - 1) * limit,
         take: limit,
@@ -107,13 +212,7 @@ export class HotelsService {
   async findOne(id: string, isAdmin: boolean): Promise<HotelResponseDto> {
     const hotel = await this.prisma.hotel.findUnique({
       where: { id },
-      include: {
-        photos: {
-          select: { url: true },
-          orderBy: [{ isPrimary: 'desc' }, { sortOrder: 'asc' }],
-          take: 1,
-        },
-      },
+      include: this.cardInclude,
     });
 
     if (!hotel || (!isAdmin && hotel.status !== HotelStatus.ACTIVE)) {
@@ -160,6 +259,8 @@ export class HotelsService {
       address?: string;
       city?: string;
       country?: string;
+      propertyType?: HotelPropertyType;
+      amenities?: string[];
     } = {};
 
     if (dto.name !== undefined) {
@@ -176,6 +277,12 @@ export class HotelsService {
     }
     if (dto.country !== undefined) {
       data.country = dto.country.trim();
+    }
+    if (dto.propertyType !== undefined) {
+      data.propertyType = dto.propertyType;
+    }
+    if (dto.amenities !== undefined) {
+      data.amenities = normalizeAmenities(dto.amenities);
     }
 
     if (Object.keys(data).length === 0) {

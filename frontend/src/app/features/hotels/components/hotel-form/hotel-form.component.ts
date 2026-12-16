@@ -13,7 +13,12 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
-import type { Hotel, HotelStatus } from '../../models/hotel.model';
+import {
+  HOTEL_PROPERTY_TYPE_OPTIONS,
+  type Hotel,
+  type HotelPropertyType,
+  type HotelStatus,
+} from '../../models/hotel.model';
 
 const notBlankValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const value: unknown = control.value;
@@ -26,6 +31,8 @@ export interface HotelFormValue {
   address: string;
   city: string;
   country: string;
+  propertyType: HotelPropertyType;
+  amenities: string[];
   status: HotelStatus;
 }
 
@@ -54,12 +61,16 @@ export class HotelFormComponent implements OnInit {
   readonly submitted = output<HotelFormValue>();
   readonly cancelled = output<void>();
 
+  protected readonly propertyTypeOptions = HOTEL_PROPERTY_TYPE_OPTIONS;
+
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, notBlankValidator, Validators.maxLength(150)]],
     description: ['', [Validators.maxLength(5000)]],
     address: ['', [Validators.required, notBlankValidator, Validators.maxLength(250)]],
     city: ['', [Validators.required, notBlankValidator, Validators.maxLength(100)]],
     country: ['', [Validators.required, notBlankValidator, Validators.maxLength(100)]],
+    propertyType: this.fb.control<HotelPropertyType>('HOTEL', Validators.required),
+    amenities: ['', [Validators.maxLength(1000)]],
     status: this.fb.control<HotelStatus>('ACTIVE', Validators.required),
   });
 
@@ -75,6 +86,8 @@ export class HotelFormComponent implements OnInit {
       address: hotel.address,
       city: hotel.city,
       country: hotel.country,
+      propertyType: hotel.propertyType,
+      amenities: hotel.amenities.join(', '),
       status: hotel.status,
     });
   }
@@ -91,6 +104,10 @@ export class HotelFormComponent implements OnInit {
 
     const value = this.form.getRawValue();
     const description = value.description.trim();
+    const amenities = value.amenities
+      .split(',')
+      .map((amenity) => amenity.trim())
+      .filter((amenity) => amenity.length > 0);
 
     this.submitted.emit({
       name: value.name.trim(),
@@ -98,6 +115,8 @@ export class HotelFormComponent implements OnInit {
       address: value.address.trim(),
       city: value.city.trim(),
       country: value.country.trim(),
+      propertyType: value.propertyType,
+      amenities,
       status: value.status,
     });
   }

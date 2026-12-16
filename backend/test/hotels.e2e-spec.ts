@@ -6,6 +6,10 @@ import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { configureApp } from './../src/app.setup.js';
 import { PrismaService } from './../src/database/prisma.service.js';
+import {
+  RoomTypeStatus,
+  RoomUnitStatus,
+} from './../src/generated/prisma/enums.js';
 
 const unique = Date.now();
 let sequence = 0;
@@ -118,6 +122,12 @@ describe('Hotels (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send(hotelPayload({ rating: 5 }))
       .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/hotels')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(hotelPayload({ amenities: 'Wi-Fi' }))
+      .expect(400);
   });
 
   it('ADMIN crea, consulta, actualiza, cambia estado y elimina un hotel', async () => {
@@ -129,6 +139,9 @@ describe('Hotels (e2e)', () => {
       rating: null,
       reviewCount: 0,
       primaryPhotoUrl: null,
+      amenities: [],
+      priceFrom: null,
+      currency: null,
     });
 
     // Detalle: oculto al público, visible para ADMIN.
@@ -301,12 +314,235 @@ describe('Hotels (e2e)', () => {
     });
   });
 
+  it('filtra por tipo de alojamiento y por destino (nombre o ciudad)', async () => {
+    const apartment = await createHotel({
+      name: `QA Apartamento ${unique}`,
+      city: `QA Destino ${unique}`,
+      propertyType: 'APARTMENT',
+    });
+    expect(apartment.status).toBe(201);
+    expect(apartment.body.propertyType).toBe('APARTMENT');
+
+    const resort = await createHotel({
+      name: `QA Resort ${unique}`,
+      city: `QA Playa ${unique}`,
+      propertyType: 'RESORT',
+    });
+    expect(resort.status).toBe(201);
+
+    const defaultType = await createHotel({
+      name: `QA Default ${unique}`,
+      city: `QA Default Ciudad ${unique}`,
+    });
+    expect(defaultType.status).toBe(201);
+    expect(defaultType.body.propertyType).toBe('HOTEL');
+
+    const byType = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query({ propertyType: 'APARTMENT', limit: 50 })
+      .expect(200);
+    expect(byType.body.items.some((hotel: { id: string }) => hotel.id === apartment.body.id)).toBe(
+      true,
+    );
+    expect(byType.body.items.some((hotel: { id: string }) => hotel.id === resort.body.id)).toBe(
+      false,
+    );
+
+    const byCity = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query({ destination: `QA Destino ${unique}`, limit: 50 })
+      .expect(200);
+    expect(byCity.body.items.some((hotel: { id: string }) => hotel.id === apartment.body.id)).toBe(
+      true,
+    );
+
+    const byName = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query({ destination: `QA Resort ${unique}`, limit: 50 })
+      .expect(200);
+    expect(byName.body.items.some((hotel: { id: string }) => hotel.id === resort.body.id)).toBe(
+      true,
+    );
+  });
+
+  it('filtra el catálogo por disponibilidad y habitaciones antes de paginar', async () => {
+    const available = await createHotel({
+      name: `QA Cat Disponible ${unique}`,
+      city: `QA Disp ${unique}`,
+    });
+    const insufficient = await createHotel({
+      name: `QA Cat Insuficiente ${unique}`,
+      city: `QA Disp ${unique}`,
+    });
+    expect(available.status).toBe(201);
+    expect(insufficient.status).toBe(201);
+
+    const availableType = await prisma.roomType.create({
+      data: {
+        hotelId: available.body.id,
+        name: 'Doble',
+        capacity: 2,
+        basePrice: 100000,
+        status: RoomTypeStatus.ACTIVE,
+      },
+    });
+    await prisma.roomUnit.createMany({
+      data: [
+        {
+          hotelId: available.body.id,
+          roomTypeId: availableType.id,
+          roomNumber: '901',
+          status: RoomUnitStatus.AVAILABLE,
+        },
+        {
+          hotelId: available.body.id,
+          roomTypeId: availableType.id,
+          roomNumber: '902',
+          status: RoomUnitStatus.AVAILABLE,
+        },
+      ],
+    });
+
+    const insufficientType = await prisma.roomType.create({
+      data: {
+        hotelId: insufficient.body.id,
+        name: 'Familiar',
+        capacity: 4,
+        basePrice: 100000,
+        status: RoomTypeStatus.ACTIVE,
+      },
+    });
+    await prisma.roomUnit.create({
+      data: {
+        hotelId: insufficient.body.id,
+        roomTypeId: insufficientType.id,
+        roomNumber: '903',
+        status: RoomUnitStatus.AVAILABLE,
+      },
+    });
+
+    const availabilityQuery = {
+      destination: `QA Disp ${unique}`,
+      checkIn: '2099-01-10',
+      checkOut: '2099-01-12',
+      adults: 4,
+      children: 0,
+      rooms: 2,
+      limit: 50,
+    };
+
+    const filtered = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query(availabilityQuery)
+      .expect(200);
+    expect(filtered.body.pagination.totalItems).toBe(1);
+    expect(filtered.body.items.map((hotel: { id: string }) => hotel.id)).toEqual([
+      available.body.id,
+    ]);
+
+    const withoutDates = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query({ destination: `QA Disp ${unique}`, limit: 50 })
+      .expect(200);
+    expect(withoutDates.body.pagination.totalItems).toBe(2);
+
+    const detailAvailable = await request(app.getHttpServer())
+      .get(
+        `/api/v1/hotels/${available.body.id}/availability?checkIn=2099-01-10&checkOut=2099-01-12&guests=4&rooms=2`,
+      )
+      .expect(200);
+    expect(detailAvailable.body).toMatchObject({ guests: 4, rooms: 2 });
+    expect(detailAvailable.body.roomTypes).toEqual([
+      expect.objectContaining({
+        name: 'Doble',
+        capacity: 2,
+        availableUnits: 2,
+      }),
+    ]);
+
+    const detailInsufficient = await request(app.getHttpServer())
+      .get(
+        `/api/v1/hotels/${insufficient.body.id}/availability?checkIn=2099-01-10&checkOut=2099-01-12&guests=4&rooms=2`,
+      )
+      .expect(200);
+    expect(detailInsufficient.body.roomTypes).toEqual([]);
+  });
+
+  it('expone amenidades normalizadas y el precio mínimo de tipos activos', async () => {
+    const created = await createHotel({
+      name: `QA Card ${unique}`,
+      city: `QA Card Ciudad ${unique}`,
+      amenities: ['  Piscina ', 'piscina', '', 'Wi-Fi'],
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.amenities).toEqual(['Piscina', 'Wi-Fi']);
+    expect(created.body.priceFrom).toBeNull();
+    expect(created.body.currency).toBeNull();
+
+    await prisma.roomType.createMany({
+      data: [
+        {
+          hotelId: created.body.id,
+          name: 'Económica',
+          capacity: 2,
+          basePrice: 120000,
+          currency: 'COP',
+          status: RoomTypeStatus.ACTIVE,
+        },
+        {
+          hotelId: created.body.id,
+          name: 'Promoción',
+          capacity: 2,
+          basePrice: 90000,
+          currency: 'COP',
+          status: RoomTypeStatus.INACTIVE,
+        },
+        {
+          hotelId: created.body.id,
+          name: 'Superior',
+          capacity: 2,
+          basePrice: 150000,
+          currency: 'COP',
+          status: RoomTypeStatus.ACTIVE,
+        },
+      ],
+    });
+
+    const list = await request(app.getHttpServer())
+      .get('/api/v1/hotels')
+      .query({ search: created.body.name, limit: 50 })
+      .expect(200);
+    const listed = list.body.items.find(
+      (hotel: { id: string }) => hotel.id === created.body.id,
+    ) as { amenities: string[]; priceFrom: number; currency: string };
+
+    expect(listed.amenities).toEqual(['Piscina', 'Wi-Fi']);
+    // La promoción inactiva no debe ser el precio "desde".
+    expect(listed.priceFrom).toBe(120000);
+    expect(listed.currency).toBe('COP');
+
+    const detail = await request(app.getHttpServer())
+      .get(`/api/v1/hotels/${created.body.id}`)
+      .expect(200);
+    expect(detail.body.priceFrom).toBe(120000);
+  });
+
   it('rechaza parámetros inválidos e ids inválidos', async () => {
     await request(app.getHttpServer()).get('/api/v1/hotels?limit=1000').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?page=0').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?status=OTRO').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?sortBy=rating').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?sortOrder=up').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?propertyType=CASA').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?checkIn=2099-01-10').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?adults=0').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?rooms=0').expect(400);
+    await request(app.getHttpServer())
+      .get('/api/v1/hotels?checkIn=2099-01-12&checkOut=2099-01-10')
+      .expect(400);
+    await request(app.getHttpServer())
+      .get('/api/v1/hotels?checkIn=2099-02-30&checkOut=2099-03-02')
+      .expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels/no-es-uuid').expect(400);
   });
 

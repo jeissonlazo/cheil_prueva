@@ -15,10 +15,14 @@ const hotel: Hotel = {
   address: 'Calle 10 # 20-30',
   city: 'Bogotá',
   country: 'Colombia',
+  propertyType: 'HOTEL',
+  amenities: ['Wi-Fi', 'Desayuno'],
   status: 'ACTIVE',
   rating: null,
   reviewCount: 0,
   primaryPhotoUrl: null,
+  priceFrom: 180000,
+  currency: 'COP',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -45,7 +49,7 @@ describe('HotelCatalogComponent', () => {
   beforeEach(async () => {
     hotelsService = {
       list: vi.fn().mockReturnValue(of(page([hotel]))),
-      listCities: vi.fn().mockReturnValue(of(['Bogotá', 'Cali'])),
+      listCities: vi.fn().mockReturnValue(of(['Bogotá', 'Cartagena'])),
     };
 
     await TestBed.configureTestingModule({
@@ -67,14 +71,19 @@ describe('HotelCatalogComponent', () => {
     return harness;
   }
 
-  it('carga el catálogo con los filtros de la URL y aplica cambios de filtro', async () => {
+  it('carga con los criterios de la URL y sincroniza la barra de búsqueda', async () => {
     const harness = await navigate(
-      `/hotels?search=central&city=${encodeURIComponent('Bogotá')}&sort=city_desc&page=2`,
+      `/hotels?destination=Cartagena&propertyType=RESORT&checkIn=2099-01-10&checkOut=2099-01-12&adults=2&children=1&rooms=2&sort=city_desc&page=2`,
     );
 
     expect(hotelsService.list).toHaveBeenCalledWith({
-      search: 'central',
-      city: 'Bogotá',
+      destination: 'Cartagena',
+      propertyType: 'RESORT',
+      checkIn: '2099-01-10',
+      checkOut: '2099-01-12',
+      adults: 2,
+      children: 1,
+      rooms: 2,
       sortBy: 'city',
       sortOrder: 'desc',
       status: 'ACTIVE',
@@ -84,36 +93,66 @@ describe('HotelCatalogComponent', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Hotel Central');
     expect(harness.routeNativeElement?.textContent).toContain('Página 2 de 3');
 
-    const citySelect = harness.routeNativeElement?.querySelector(
-      '#catalog-city',
-    ) as HTMLSelectElement;
-    expect(citySelect.value).toBe('Bogotá');
+    const element = harness.routeNativeElement as HTMLElement;
+    expect((element.querySelector('#hotel-search-destination') as HTMLInputElement).value).toBe(
+      'Cartagena',
+    );
+    expect(
+      (element.querySelector('#catalog-sort') as HTMLSelectElement).value,
+    ).toBe('city_desc');
+    expect(element.querySelector('button[aria-pressed="true"]')?.textContent).toContain(
+      'Resorts',
+    );
+    expect(element.textContent).toContain('2 adultos · 1 niño · 2 habitaciones');
+  });
 
+  it('envía una nueva búsqueda y actualiza la URL', async () => {
+    const harness = await navigate(
+      '/hotels?destination=Cartagena&propertyType=HOTEL&checkIn=2099-01-10&checkOut=2099-01-12&adults=2&children=0&rooms=1',
+    );
+    const element = harness.routeNativeElement as HTMLElement;
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
-    citySelect.value = 'Cali';
-    citySelect.dispatchEvent(new Event('change'));
+    const destination = element.querySelector('#hotel-search-destination') as HTMLInputElement;
+    destination.value = '  Bogotá  ';
+    destination.dispatchEvent(new Event('input'));
+
+    const apartmentTab = Array.from(
+      element.querySelectorAll('.hotel-search-bar__tab') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Apartamentos'));
+    apartmentTab?.click();
     harness.detectChanges();
 
-    expect(hotelsService.list).toHaveBeenLastCalledWith({
-      search: 'central',
-      city: 'Cali',
-      sortBy: 'city',
-      sortOrder: 'desc',
-      status: 'ACTIVE',
-      page: 1,
-      limit: 9,
-    });
+    const form = element.querySelector('app-hotel-search-bar form') as HTMLFormElement;
+    form.dispatchEvent(new Event('submit'));
+    harness.detectChanges();
+
     expect(navigateSpy).toHaveBeenCalled();
     expect(navigateSpy.mock.calls.at(-1)?.[1]).toMatchObject({
       queryParams: {
-        search: 'central',
-        city: 'Cali',
-        sort: 'city_desc',
-        page: null,
+        propertyType: 'APARTMENT',
+        adults: '2',
+        children: '0',
+        rooms: '1',
+        destination: 'Bogotá',
+        checkIn: '2099-01-10',
+        checkOut: '2099-01-12',
       },
-      replaceUrl: true,
+    });
+    expect(hotelsService.list).toHaveBeenLastCalledWith({
+      destination: 'Bogotá',
+      propertyType: 'APARTMENT',
+      checkIn: '2099-01-10',
+      checkOut: '2099-01-12',
+      adults: 2,
+      children: 0,
+      rooms: 1,
+      sortBy: 'name',
+      sortOrder: 'asc',
+      status: 'ACTIVE',
+      page: 1,
+      limit: 9,
     });
   });
 
@@ -121,8 +160,8 @@ describe('HotelCatalogComponent', () => {
     const harness = await navigate('/hotels');
 
     expect(hotelsService.list).toHaveBeenCalledWith({
-      search: undefined,
-      city: undefined,
+      destination: undefined,
+      propertyType: 'HOTEL',
       sortBy: 'name',
       sortOrder: 'asc',
       status: 'ACTIVE',
@@ -142,18 +181,54 @@ describe('HotelCatalogComponent', () => {
     harness.detectChanges();
 
     expect(hotelsService.list).toHaveBeenLastCalledWith({
-      search: undefined,
-      city: undefined,
+      destination: undefined,
+      propertyType: 'HOTEL',
       sortBy: 'name',
       sortOrder: 'asc',
       status: 'ACTIVE',
       page: 2,
       limit: 9,
     });
-    expect(navigateSpy).toHaveBeenCalled();
     expect(navigateSpy.mock.calls.at(-1)?.[1]).toMatchObject({
-      queryParams: { page: 2 },
-      replaceUrl: true,
+      queryParams: {
+        propertyType: 'HOTEL',
+        adults: '2',
+        children: '0',
+        rooms: '1',
+        page: '2',
+      },
+    });
+  });
+
+  it('cambia el orden y vuelve a la primera página', async () => {
+    const harness = await navigate('/hotels?page=2');
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const sortSelect = harness.routeNativeElement?.querySelector(
+      '#catalog-sort',
+    ) as HTMLSelectElement;
+    sortSelect.value = 'recent';
+    sortSelect.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+
+    expect(hotelsService.list).toHaveBeenLastCalledWith({
+      destination: undefined,
+      propertyType: 'HOTEL',
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+      status: 'ACTIVE',
+      page: 1,
+      limit: 9,
+    });
+    expect(navigateSpy.mock.calls.at(-1)?.[1]).toMatchObject({
+      queryParams: {
+        propertyType: 'HOTEL',
+        adults: '2',
+        children: '0',
+        rooms: '1',
+        sort: 'recent',
+      },
     });
   });
 
@@ -165,12 +240,12 @@ describe('HotelCatalogComponent', () => {
       }),
     );
 
-    const harness = await navigate('/hotels?search=nada');
+    const harness = await navigate('/hotels?destination=NoExiste');
 
     expect(harness.routeNativeElement?.textContent).toContain('Sin resultados');
-    expect(
-      harness.routeNativeElement?.textContent,
-    ).toContain('No se encontraron hoteles con los filtros actuales');
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'No se encontraron alojamientos con los filtros actuales',
+    );
   });
 
   it('muestra el error y permite reintentar', async () => {
@@ -187,6 +262,9 @@ describe('HotelCatalogComponent', () => {
     const harness = await navigate('/hotels');
 
     expect(harness.routeNativeElement?.textContent).toContain('El servidor no respondió.');
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'No se pudieron cargar los alojamientos',
+    );
 
     const retryButton = Array.from(
       harness.routeNativeElement?.querySelectorAll('button') ?? [],

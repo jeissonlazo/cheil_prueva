@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  OnInit,
   computed,
   inject,
   input,
@@ -23,11 +24,15 @@ import { getApiErrorMessage } from '../../../../../shared/utils/api-error.util';
 import {
   addDays,
   formatDateDisplay,
+  parseApiDate,
   startOfToday,
   toApiDate,
 } from '../../../../../shared/utils/date.util';
 import { dateRangeValidator } from '../../../../../shared/validators/form-validators';
-import type { RoomAvailabilityResponse } from '../../../../hotels/models/room-availability.model';
+import type {
+  RoomAvailabilityQuery,
+  RoomAvailabilityResponse,
+} from '../../../../hotels/models/room-availability.model';
 import { RoomsService } from '../../../../hotels/services/rooms.service';
 
 @Component({
@@ -49,18 +54,21 @@ import { RoomsService } from '../../../../hotels/services/rooms.service';
   templateUrl: './availability-search.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AvailabilitySearchComponent {
+export class AvailabilitySearchComponent implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly roomsService = inject(RoomsService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly hotelId = input.required<string>();
+  /** Búsqueda previa del catálogo; si existe, prellena el formulario y consulta. */
+  readonly initialQuery = input<RoomAvailabilityQuery | null>(null);
 
   protected readonly availabilityForm = this.formBuilder.group(
     {
       checkIn: this.formBuilder.control<Date | null>(null, [Validators.required]),
       checkOut: this.formBuilder.control<Date | null>(null, [Validators.required]),
       guests: this.formBuilder.control(2, [Validators.required, Validators.min(1)]),
+      rooms: this.formBuilder.control(1, [Validators.required, Validators.min(1)]),
     },
     { validators: dateRangeValidator },
   );
@@ -83,6 +91,27 @@ export class AvailabilitySearchComponent {
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly result = signal<RoomAvailabilityResponse | null>(null);
+
+  ngOnInit(): void {
+    const initial = this.initialQuery();
+    if (!initial) {
+      return;
+    }
+
+    const checkIn = parseApiDate(initial.checkIn);
+    const checkOut = parseApiDate(initial.checkOut);
+    if (!checkIn || !checkOut) {
+      return;
+    }
+
+    this.availabilityForm.patchValue({
+      checkIn,
+      checkOut,
+      guests: initial.guests,
+      rooms: initial.rooms ?? 1,
+    });
+    this.checkAvailability();
+  }
 
   protected checkAvailability(): void {
     if (this.loading()) {
@@ -108,6 +137,7 @@ export class AvailabilitySearchComponent {
         checkIn: toApiDate(value.checkIn),
         checkOut: toApiDate(value.checkOut),
         guests: Number(value.guests),
+        rooms: Number(value.rooms),
       })
       .pipe(
         takeUntilDestroyed(this.destroyRef),

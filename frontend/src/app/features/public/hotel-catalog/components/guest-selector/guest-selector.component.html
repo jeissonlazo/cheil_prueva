@@ -1,0 +1,149 @@
+<hlm-popover align="end" sideOffset="6">
+  <button
+    type="button"
+    hlmBtn
+    variant="outline"
+    hlmPopoverTrigger
+    id="hotel-search-guests"
+    class="h-9 w-full justify-between gap-2 font-normal"
+    aria-label="Huéspedes y habitaciones"
+  >
+    <span class="flex min-w-0 items-center gap-2">
+      <svg
+        class="size-4 shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </svg>
+      <span class="truncate">{{ summary() }}</span>
+    </span>
+    <svg
+      class="size-4 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  </button>
+
+  <hlm-popover-content *hlmPopoverPortal="let ctx" class="w-72 p-4">
+    <div class="space-y-4">
+      <p class="text-sm font-semibold">Huéspedes y habitaciones</p>
+
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-sm font-medium">Adultos</p>
+          <p class="text-muted-foreground text-xs">Mayores de 17 años</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label="Quitar adulto"
+            [disabled]="value().adults <= 1"
+            (click)="change('adults', -1)"
+          >
+            −
+          </button>
+          <span class="w-5 text-center text-sm tabular-nums" aria-live="polite">
+            {{ value().adults }}
+          </span>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label="Añadir adulto"
+            [disabled]="value().adults >= 50"
+            (click)="change('adults', 1)"
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-sm font-medium">Niños</p>
+          <p class="text-muted-foreground text-xs">De 0 a 17 años</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label="Quitar niño"
+            [disabled]="value().children <= 0"
+            (click)="change('children', -1)"
+          >
+            −
+          </button>
+          <span class="w-5 text-center text-sm tabular-nums" aria-live="polite">
+            {{ value().children }}
+          </span>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label="Añadir niño"
+            [disabled]="value().children >= 50"
+            (click)="change('children', 1)"
+          >
+            +
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <p class="text-sm font-medium">Habitaciones</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label="Quitar habitación"
+            [disabled]="value().rooms <= 1"
+            (click)="change('rooms', -1)"
+          >
+            −
+          </button>
+          <span class="w-5 text-center text-sm tabular-nums" aria-live="polite">
+            {{ value().rooms }}
+          </span>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            aria-label="Añadir habitación"
+            [disabled]="value().rooms >= 50"
+            (click)="change('rooms', 1)"
+          >
+            +
+          </button>
+        </div>
+      </div>
+    </div>
+  </hlm-popover-content>
+</hlm-popover>

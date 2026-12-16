@@ -77,6 +77,7 @@ describe('AvailabilityService', () => {
       checkIn,
       checkOut,
       guests: 2,
+      rooms: 1,
       roomTypes: [
         {
           roomTypeId: 'room-type-1',
@@ -128,6 +129,93 @@ describe('AvailabilityService', () => {
     );
 
     expect(result.roomTypes[0]?.availableUnits).toBe(2);
+  });
+
+  it('aplica la regla de capacidad por habitación y unidades suficientes', async () => {
+    prisma.roomType.findMany.mockResolvedValue([
+      makeType({
+        id: 'type-a',
+        name: 'Doble',
+        capacity: 2,
+        units: [
+          { id: 'a1', status: RoomUnitStatus.AVAILABLE },
+          { id: 'a2', status: RoomUnitStatus.AVAILABLE },
+        ],
+      }),
+      makeType({
+        id: 'type-b',
+        name: 'Familiar',
+        capacity: 4,
+        units: [{ id: 'b1', status: RoomUnitStatus.AVAILABLE }],
+      }),
+    ]);
+
+    const result = await service.findAvailability(
+      hotelId,
+      { checkIn, checkOut, guests: 4, rooms: 2 },
+      false,
+    );
+
+    expect(prisma.roomType.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ capacity: { gte: 2 } }) }),
+    );
+    expect(result).toMatchObject({ guests: 4, rooms: 2 });
+    expect(result.roomTypes.map((type) => type.name)).toEqual(['Doble']);
+  });
+
+  it('calcula los hoteles disponibles para el catálogo con bloques de reservas superpuestos', async () => {
+    prisma.roomType.findMany.mockResolvedValue([
+      {
+        hotelId: 'hotel-1',
+        units: [
+          { id: 'h1-u1', status: RoomUnitStatus.AVAILABLE },
+          { id: 'h1-u2', status: RoomUnitStatus.AVAILABLE },
+        ],
+      },
+      {
+        hotelId: 'hotel-2',
+        units: [
+          { id: 'h2-u1', status: RoomUnitStatus.AVAILABLE },
+          { id: 'h2-u2', status: RoomUnitStatus.AVAILABLE },
+        ],
+      },
+      {
+        hotelId: 'hotel-3',
+        units: [{ id: 'h3-u1', status: RoomUnitStatus.AVAILABLE }],
+      },
+    ]);
+    reservations.findActiveBlocks.mockImplementation(async (hotel: string) =>
+      hotel === 'hotel-2'
+        ? [
+            {
+              roomUnitId: 'h2-u1',
+              checkIn: new Date(Date.UTC(2099, 0, 11)),
+              checkOut: new Date(Date.UTC(2099, 0, 13)),
+            },
+          ]
+        : [],
+    );
+
+    const result = await service.findAvailableHotelIds(
+      ['hotel-1', 'hotel-2', 'hotel-3'],
+      { checkIn, checkOut, guests: 4, rooms: 2 },
+    );
+
+    expect(prisma.roomType.findMany).toHaveBeenCalledWith({
+      where: {
+        hotelId: { in: ['hotel-1', 'hotel-2', 'hotel-3'] },
+        status: RoomTypeStatus.ACTIVE,
+        capacity: { gte: 2 },
+      },
+      select: {
+        hotelId: true,
+        units: { select: { id: true, status: true } },
+      },
+    });
+    expect(result).toEqual(new Set(['hotel-1']));
+    expect(reservations.findActiveBlocks).toHaveBeenCalledWith('hotel-1');
+    expect(reservations.findActiveBlocks).toHaveBeenCalledWith('hotel-2');
+    expect(reservations.findActiveBlocks).not.toHaveBeenCalledWith('hotel-3');
   });
 
   it('valida fechas reales, orden y que checkIn no sea anterior a hoy', async () => {

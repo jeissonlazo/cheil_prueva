@@ -12,5 +12,6 @@ export interface AvailabilityResponseDto {
   checkIn: string;
   checkOut: string;
   guests: number;
+  rooms: number;
   roomTypes: AvailabilityRoomTypeDto[];
 }

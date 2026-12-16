@@ -5,11 +5,17 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
-import { HotelStatus } from '../../../generated/prisma/enums.js';
+import {
+  HotelPropertyType,
+  HotelStatus,
+} from '../../../generated/prisma/enums.js';
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
@@ -31,6 +37,52 @@ export class HotelQueryDto {
   @IsString({ message: 'city debe ser texto' })
   @MaxLength(100, { message: 'city no puede superar 100 caracteres' })
   city?: string;
+
+  /** Destino de la barra pública: coincide por nombre de hotel o por ciudad. */
+  @Transform(trim)
+  @IsOptional()
+  @IsString({ message: 'destination debe ser texto' })
+  @MaxLength(150, { message: 'destination no puede superar 150 caracteres' })
+  destination?: string;
+
+  /** Tipo de alojamiento. */
+  @IsOptional()
+  @IsEnum(HotelPropertyType, {
+    message: 'propertyType debe ser HOTEL, APARTMENT, RESORT o HOSTEL',
+  })
+  propertyType?: HotelPropertyType;
+
+  /** Fechas de la búsqueda de disponibilidad; deben enviarse juntas. */
+  @IsOptional()
+  @IsString({ message: 'checkIn debe ser texto' })
+  @Matches(DATE_PATTERN, { message: 'checkIn debe tener el formato YYYY-MM-DD' })
+  checkIn?: string;
+
+  @IsOptional()
+  @IsString({ message: 'checkOut debe ser texto' })
+  @Matches(DATE_PATTERN, { message: 'checkOut debe tener el formato YYYY-MM-DD' })
+  checkOut?: string;
+
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt({ message: 'adults debe ser un entero' })
+  @Min(1, { message: 'adults debe ser mayor o igual a 1' })
+  @Max(50, { message: 'adults no puede superar 50' })
+  adults?: number;
+
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt({ message: 'children debe ser un entero' })
+  @Min(0, { message: 'children debe ser mayor o igual a 0' })
+  @Max(50, { message: 'children no puede superar 50' })
+  children?: number;
+
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt({ message: 'rooms debe ser un entero' })
+  @Min(1, { message: 'rooms debe ser mayor o igual a 1' })
+  @Max(50, { message: 'rooms no puede superar 50' })
+  rooms?: number;
 
   /** Campo de ordenamiento. Por defecto: name. */
   @IsOptional()

@@ -87,10 +87,14 @@ export class RoomsService {
     hotelId: string,
     query: RoomAvailabilityQuery,
   ): Observable<RoomAvailabilityResponse> {
-    const params = new HttpParams()
+    let params = new HttpParams()
       .set('checkIn', query.checkIn)
       .set('checkOut', query.checkOut)
       .set('guests', query.guests);
+
+    if (query.rooms !== undefined) {
+      params = params.set('rooms', query.rooms);
+    }
 
     return this.http.get<RoomAvailabilityResponse>(
       `${this.baseUrl}/${hotelId}/availability`,

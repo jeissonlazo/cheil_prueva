@@ -12,19 +12,26 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmEmptyImports } from '@spartan-ng/helm/empty';
+import { HlmFieldImports } from '@spartan-ng/helm/field';
+import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { finalize } from 'rxjs';
 import { getApiErrorMessage } from '../../../../../shared/utils/api-error.util';
 import type { Hotel } from '../../../../hotels/models/hotel.model';
 import { HotelsService } from '../../../../hotels/services/hotels.service';
 import { HotelCardComponent } from '../../components/hotel-card/hotel-card.component';
-import { HotelCatalogFiltersComponent } from '../../components/hotel-catalog-filters/hotel-catalog-filters.component';
+import { HotelSearchBarComponent } from '../../components/hotel-search-bar/hotel-search-bar.component';
 import {
   DEFAULT_HOTEL_CATALOG_FILTERS,
+  HOTEL_CATALOG_SORT_OPTIONS,
   isHotelCatalogSort,
+  parseHotelCatalogFilters,
+  toHotelDetailQueryParams,
   toHotelFilter,
+  toHotelSearchQueryParams,
   type HotelCatalogFiltersValue,
   type HotelCatalogSort,
+  type HotelSearchCriteria,
 } from '../../models/hotel-catalog-filters.model';
 
 @Component({
@@ -33,8 +40,10 @@ import {
     HlmAlertImports,
     HlmButtonImports,
     HlmEmptyImports,
+    HlmFieldImports,
+    HlmNativeSelectImports,
     HlmSkeletonImports,
-    HotelCatalogFiltersComponent,
+    HotelSearchBarComponent,
     HotelCardComponent,
   ],
   templateUrl: './hotel-catalog.component.html',
@@ -48,50 +57,47 @@ export class HotelCatalogComponent implements OnInit {
 
   protected readonly pageSize = 9;
   protected readonly skeletonCards = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  protected readonly sortOptions = HOTEL_CATALOG_SORT_OPTIONS;
 
   protected readonly filters = signal<HotelCatalogFiltersValue>({
     ...DEFAULT_HOTEL_CATALOG_FILTERS,
   });
   protected readonly hotels = signal<Hotel[]>([]);
   protected readonly cities = signal<string[]>([]);
-  protected readonly citiesLoaded = signal(false);
   protected readonly totalItems = signal(0);
   protected readonly totalPages = signal(0);
   protected readonly page = signal(1);
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly hasActiveFilters = computed(() => {
-    const filters = this.filters();
-    return (
-      filters.search.trim().length > 0 ||
-      filters.city.length > 0 ||
-      filters.sort !== 'name_asc'
-    );
-  });
+  protected readonly detailQueryParams = computed(() =>
+    toHotelDetailQueryParams(this.filters()),
+  );
 
   private requestSequence = 0;
 
   ngOnInit(): void {
-    const params = this.route.snapshot.queryParamMap;
-    const sortParam = params.get('sort');
-    const sort: HotelCatalogSort = isHotelCatalogSort(sortParam)
-      ? sortParam
-      : 'name_asc';
-
-    this.filters.set({
-      search: params.get('search')?.trim() ?? '',
-      city: params.get('city')?.trim() ?? '',
-      sort,
-    });
-    this.page.set(this.parsePage(params.get('page')));
+    const parsed = parseHotelCatalogFilters(this.route.snapshot.queryParamMap);
+    this.filters.set({ ...parsed.criteria, sort: parsed.sort });
+    this.page.set(this.parsePage(this.route.snapshot.queryParamMap.get('page')));
 
     this.loadCities();
     this.loadHotels();
   }
 
-  protected onFiltersChange(filters: HotelCatalogFiltersValue): void {
-    this.filters.set(filters);
+  protected onSearch(criteria: HotelSearchCriteria): void {
+    this.filters.set({ ...criteria, sort: this.filters().sort });
+    this.page.set(1);
+    this.updateUrl();
+    this.loadHotels();
+  }
+
+  protected onSortChange(value: string | null | undefined): void {
+    if (!isHotelCatalogSort(value)) {
+      return;
+    }
+
+    this.filters.set({ ...this.filters(), sort: value });
     this.page.set(1);
     this.updateUrl();
     this.loadHotels();
@@ -108,9 +114,6 @@ export class HotelCatalogComponent implements OnInit {
   }
 
   protected reload(): void {
-    if (!this.citiesLoaded()) {
-      this.loadCities();
-    }
     this.loadHotels();
   }
 
@@ -121,11 +124,9 @@ export class HotelCatalogComponent implements OnInit {
       .subscribe({
         next: (cities) => {
           this.cities.set(cities);
-          this.citiesLoaded.set(true);
         },
         error: () => {
           this.cities.set([]);
-          this.citiesLoaded.set(true);
         },
       });
   }
@@ -168,7 +169,7 @@ export class HotelCatalogComponent implements OnInit {
             return;
           }
           this.errorMessage.set(
-            getApiErrorMessage(error, 'No se pudieron cargar los hoteles.'),
+            getApiErrorMessage(error, 'No se pudieron cargar los alojamientos.'),
           );
         },
       });
@@ -176,15 +177,18 @@ export class HotelCatalogComponent implements OnInit {
 
   private updateUrl(): void {
     const filters = this.filters();
+    const queryParams: Record<string, string> = toHotelSearchQueryParams(filters);
+
+    if (filters.sort !== 'name_asc') {
+      queryParams['sort'] = filters.sort;
+    }
+    if (this.page() > 1) {
+      queryParams['page'] = String(this.page());
+    }
 
     void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: {
-        search: filters.search || null,
-        city: filters.city || null,
-        sort: filters.sort !== 'name_asc' ? filters.sort : null,
-        page: this.page() > 1 ? this.page() : null,
-      },
+      queryParams,
       replaceUrl: true,
     });
   }

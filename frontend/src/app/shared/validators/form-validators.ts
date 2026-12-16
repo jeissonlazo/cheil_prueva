@@ -23,6 +23,29 @@ export const dateRangeValidator: ValidatorFn = (
 };
 
 /**
+ * Variante para fechas opcionales: ambas vacías es válido; si se indica una
+ * sola fecha se marca `incompleteDateRange`; si ambas están presentes exige
+ * que la salida sea posterior a la entrada.
+ */
+export const optionalDateRangeValidator: ValidatorFn = (
+  control: AbstractControl,
+): ValidationErrors | null => {
+  const checkIn: unknown = control.get('checkIn')?.value;
+  const checkOut: unknown = control.get('checkOut')?.value;
+  const hasCheckIn = checkIn instanceof Date;
+  const hasCheckOut = checkOut instanceof Date;
+
+  if (!hasCheckIn && !hasCheckOut) {
+    return null;
+  }
+  if (!hasCheckIn || !hasCheckOut) {
+    return { incompleteDateRange: true };
+  }
+
+  return checkOut.getTime() > checkIn.getTime() ? null : { dateRange: true };
+};
+
+/**
  * Verifica que el control coincida con otro control del mismo grupo.
  * Devuelve el error `passwordMismatch` cuando los valores no coinciden.
  */

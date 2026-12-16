@@ -1,7 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Hotel } from '../../models/hotel.model';
+import type { Hotel, HotelPropertyType } from '../../models/hotel.model';
 import { HotelFormComponent, type HotelFormValue } from './hotel-form.component';
 
 const hotel: Hotel = {
@@ -11,10 +11,14 @@ const hotel: Hotel = {
   address: 'Calle 10 # 20-30',
   city: 'Bogotá',
   country: 'Colombia',
+  propertyType: 'HOTEL',
+  amenities: ['Wi-Fi', 'Desayuno'],
   status: 'INACTIVE',
   rating: null,
   reviewCount: 0,
   primaryPhotoUrl: null,
+  priceFrom: null,
+  currency: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -25,6 +29,8 @@ interface FormValues {
   address: string;
   city: string;
   country: string;
+  propertyType: HotelPropertyType;
+  amenities: string;
 }
 
 function setInput(fixture: ComponentFixture<HotelFormComponent>, selector: string, value: string): void {
@@ -43,6 +49,8 @@ function fillForm(
     address: 'Calle 1',
     city: 'Cali',
     country: 'Colombia',
+    propertyType: 'HOTEL',
+    amenities: 'Wi-Fi, Desayuno',
     ...overrides,
   };
 
@@ -51,7 +59,20 @@ function fillForm(
   setInput(fixture, '#hotel-address', values.address);
   setInput(fixture, '#hotel-city', values.city);
   setInput(fixture, '#hotel-country', values.country);
+  setInput(fixture, '#hotel-amenities', values.amenities);
+  setPropertyType(fixture, values.propertyType);
   fixture.detectChanges();
+}
+
+function setPropertyType(
+  fixture: ComponentFixture<HotelFormComponent>,
+  propertyType: HotelPropertyType,
+): void {
+  const select = fixture.nativeElement.querySelector(
+    '#hotel-property-type',
+  ) as HTMLSelectElement;
+  select.value = propertyType;
+  select.dispatchEvent(new Event('change'));
 }
 
 function setStatus(fixture: ComponentFixture<HotelFormComponent>, status: string): void {
@@ -111,6 +132,7 @@ describe('HotelFormComponent', () => {
       address: ' Calle 1 ',
       city: ' Cali ',
       country: ' Colombia ',
+      amenities: '  Wi-Fi , Desayuno, ',
     });
     submitForm(fixture);
 
@@ -121,6 +143,8 @@ describe('HotelFormComponent', () => {
         address: 'Calle 1',
         city: 'Cali',
         country: 'Colombia',
+        propertyType: 'HOTEL',
+        amenities: ['Wi-Fi', 'Desayuno'],
         status: 'ACTIVE',
       },
     ]);
@@ -132,12 +156,14 @@ describe('HotelFormComponent', () => {
     const received: HotelFormValue[] = [];
     fixture.componentInstance.submitted.subscribe((value) => received.push(value));
 
-    fillForm(fixture, { description: '   ' });
+    fillForm(fixture, { description: '   ', propertyType: 'APARTMENT' });
     setStatus(fixture, 'INACTIVE');
     submitForm(fixture);
 
     expect(received).toHaveLength(1);
     expect(received[0]?.description).toBeNull();
+    expect(received[0]?.propertyType).toBe('APARTMENT');
+    expect(received[0]?.amenities).toEqual(['Wi-Fi', 'Desayuno']);
     expect(received[0]?.status).toBe('INACTIVE');
   });
 
@@ -172,6 +198,12 @@ describe('HotelFormComponent', () => {
     expect((fixture.nativeElement.querySelector('#hotel-country') as HTMLInputElement).value).toBe(
       hotel.country,
     );
+    expect(
+      (fixture.nativeElement.querySelector('#hotel-property-type') as HTMLSelectElement).value,
+    ).toBe('HOTEL');
+    expect(
+      (fixture.nativeElement.querySelector('#hotel-amenities') as HTMLInputElement).value,
+    ).toBe('Wi-Fi, Desayuno');
     expect((fixture.nativeElement.querySelector('#hotel-status') as HTMLSelectElement).value).toBe(
       'INACTIVE',
     );

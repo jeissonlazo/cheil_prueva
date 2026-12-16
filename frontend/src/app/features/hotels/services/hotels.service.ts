@@ -29,6 +29,27 @@ export class HotelsService {
     if (filter.city?.trim()) {
       params = params.set('city', filter.city.trim());
     }
+    if (filter.destination?.trim()) {
+      params = params.set('destination', filter.destination.trim());
+    }
+    if (filter.propertyType) {
+      params = params.set('propertyType', filter.propertyType);
+    }
+    if (filter.checkIn) {
+      params = params.set('checkIn', filter.checkIn);
+    }
+    if (filter.checkOut) {
+      params = params.set('checkOut', filter.checkOut);
+    }
+    if (filter.adults !== undefined) {
+      params = params.set('adults', filter.adults);
+    }
+    if (filter.children !== undefined) {
+      params = params.set('children', filter.children);
+    }
+    if (filter.rooms !== undefined) {
+      params = params.set('rooms', filter.rooms);
+    }
     if (filter.sortBy) {
       params = params.set('sortBy', filter.sortBy);
     }

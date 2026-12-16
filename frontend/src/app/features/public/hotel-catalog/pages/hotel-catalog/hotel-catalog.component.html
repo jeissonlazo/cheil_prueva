@@ -1,33 +1,45 @@
 <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
   <header class="space-y-2">
     <p class="text-primary text-sm font-medium">Catálogo</p>
-    <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Hoteles activos</h1>
+    <h1 class="text-3xl font-semibold tracking-tight sm:text-4xl">Alojamientos disponibles</h1>
     <p class="text-muted-foreground max-w-2xl">
-      Encuentra hoteles por nombre o ciudad, ordénalos y consulta su ficha para ver fotografías,
-      tipos de habitación y disponibilidad por fechas.
+      Elige destino, fechas y huéspedes, y consulta la disponibilidad real de cada alojamiento.
     </p>
   </header>
 
-  <section class="rounded-2xl border bg-background p-4 shadow-sm sm:p-5" aria-label="Filtros">
-    @if (citiesLoaded()) {
-      <app-hotel-catalog-filters
-        [cities]="cities()"
-        [initialFilters]="filters()"
-        (filtersChange)="onFiltersChange($event)"
-      />
-    } @else {
-      <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem_14rem_auto]">
-        <div hlmSkeleton class="h-9 w-full"></div>
-        <div hlmSkeleton class="h-9 w-full"></div>
-        <div hlmSkeleton class="h-9 w-full"></div>
-        <div hlmSkeleton class="h-9 w-full"></div>
-      </div>
-    }
-  </section>
+  <app-hotel-search-bar
+    [cities]="cities()"
+    [initialCriteria]="filters()"
+    (searchSubmit)="onSearch($event)"
+  />
+
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <p class="text-muted-foreground text-sm">
+      @if (loading()) {
+        Cargando alojamientos…
+      } @else if (!errorMessage()) {
+        {{ totalItems() }}
+        {{ totalItems() === 1 ? 'alojamiento encontrado' : 'alojamientos encontrados' }}
+      }
+    </p>
+
+    <hlm-field class="w-full sm:w-56">
+      <label hlmFieldLabel for="catalog-sort">Ordenar por</label>
+      <hlm-native-select
+        selectId="catalog-sort"
+        [value]="filters().sort"
+        (valueChange)="onSortChange($event)"
+      >
+        @for (option of sortOptions; track option.value) {
+          <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
+        }
+      </hlm-native-select>
+    </hlm-field>
+  </div>
 
   @if (errorMessage()) {
     <div hlmAlert variant="destructive">
-      <h2 hlmAlertTitle>No se pudieron cargar los hoteles</h2>
+      <h2 hlmAlertTitle>No se pudieron cargar los alojamientos</h2>
       <p hlmAlertDescription>{{ errorMessage() }}</p>
       <div class="mt-3">
         <button hlmBtn type="button" variant="outline" size="sm" (click)="reload()">
@@ -36,7 +48,7 @@
       </div>
     </div>
   } @else if (loading()) {
-    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-label="Cargando hoteles">
+    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3" aria-label="Cargando alojamientos">
       @for (item of skeletonCards; track item) {
         <div class="overflow-hidden rounded-xl border bg-background">
           <div hlmSkeleton class="aspect-video w-full rounded-none"></div>
@@ -52,29 +64,17 @@
   } @else if (hotels().length === 0) {
     <hlm-empty>
       <hlm-empty-header>
-        <h2 hlmEmptyTitle>
-          {{ hasActiveFilters() ? 'Sin resultados' : 'No hay hoteles activos' }}
-        </h2>
+        <h2 hlmEmptyTitle>Sin resultados</h2>
         <p hlmEmptyDescription>
-          {{
-            hasActiveFilters()
-              ? 'No se encontraron hoteles con los filtros actuales. Prueba con otros criterios.'
-              : 'Vuelve más tarde para descubrir nuevos hoteles.'
-          }}
+          No se encontraron alojamientos con los filtros actuales. Prueba con otro destino, fechas
+          o tipo de alojamiento.
         </p>
       </hlm-empty-header>
     </hlm-empty>
   } @else {
-    <div class="flex items-center justify-between gap-2">
-      <p class="text-muted-foreground text-sm">
-        {{ totalItems() }}
-        {{ totalItems() === 1 ? 'hotel encontrado' : 'hoteles encontrados' }}
-      </p>
-    </div>
-
     <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       @for (hotel of hotels(); track hotel.id) {
-        <app-hotel-card [hotel]="hotel" />
+        <app-hotel-card [hotel]="hotel" [queryParams]="detailQueryParams()" />
       }
     </div>
 

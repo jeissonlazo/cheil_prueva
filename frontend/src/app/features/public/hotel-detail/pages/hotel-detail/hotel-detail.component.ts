@@ -16,8 +16,10 @@ import { HlmEmptyImports } from '@spartan-ng/helm/empty';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { finalize, forkJoin } from 'rxjs';
 import { getApiErrorMessage } from '../../../../../shared/utils/api-error.util';
+import { parseApiDate } from '../../../../../shared/utils/date.util';
 import type { HotelPhoto } from '../../../../hotels/models/hotel-photo.model';
 import type { Hotel } from '../../../../hotels/models/hotel.model';
+import type { RoomAvailabilityQuery } from '../../../../hotels/models/room-availability.model';
 import type { RoomType } from '../../../../hotels/models/room-type.model';
 import { HotelPhotosService } from '../../../../hotels/services/hotel-photos.service';
 import { HotelsService } from '../../../../hotels/services/hotels.service';
@@ -57,8 +59,10 @@ export class HotelDetailComponent implements OnInit {
   protected readonly hotel = signal<Hotel | null>(null);
   protected readonly photos = signal<HotelPhoto[]>([]);
   protected readonly roomTypes = signal<RoomType[]>([]);
+  protected readonly initialAvailabilityQuery = signal<RoomAvailabilityQuery | null>(null);
 
   ngOnInit(): void {
+    this.readAvailabilityQuery();
     const hotelId = this.route.snapshot.paramMap.get('id');
 
     if (!hotelId) {
@@ -126,5 +130,33 @@ export class HotelDetailComponent implements OnInit {
     this.roomTypes.set([]);
     this.notFound.set(true);
     this.title.setTitle('Hotel no encontrado · NTS Hoteles');
+  }
+
+  private readAvailabilityQuery(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const checkIn = params.get('checkIn');
+    const checkOut = params.get('checkOut');
+    const guests = Number(params.get('guests'));
+    const rooms = Number(params.get('rooms') ?? '1');
+
+    if (!checkIn || !checkOut) {
+      return;
+    }
+
+    const checkInDate = parseApiDate(checkIn);
+    const checkOutDate = parseApiDate(checkOut);
+    if (
+      !checkInDate ||
+      !checkOutDate ||
+      checkOutDate.getTime() <= checkInDate.getTime() ||
+      !Number.isInteger(guests) ||
+      guests < 1 ||
+      !Number.isInteger(rooms) ||
+      rooms < 1
+    ) {
+      return;
+    }
+
+    this.initialAvailabilityQuery.set({ checkIn, checkOut, guests, rooms });
   }
 }

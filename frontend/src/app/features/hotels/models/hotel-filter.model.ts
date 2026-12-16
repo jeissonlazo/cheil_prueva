@@ -1,4 +1,4 @@
-import type { HotelStatus } from './hotel.model';
+import type { HotelPropertyType, HotelStatus } from './hotel.model';
 
 export type HotelSortField = 'name' | 'city' | 'createdAt';
 export type HotelSortOrder = 'asc' | 'desc';
@@ -7,6 +7,13 @@ export type HotelSortOrder = 'asc' | 'desc';
 export interface HotelFilter {
   search?: string;
   city?: string;
+  destination?: string;
+  propertyType?: HotelPropertyType;
+  checkIn?: string;
+  checkOut?: string;
+  adults?: number;
+  children?: number;
+  rooms?: number;
   sortBy?: HotelSortField;
   sortOrder?: HotelSortOrder;
   status?: HotelStatus;

@@ -213,6 +213,17 @@ frontend/src/app/
 > - Migración aplicada: `20261215190000_hotel_rating_review_count`. El seed no asigna calificaciones artificiales.
 > - `Hotel` sigue sin `timezone`; la disponibilidad mantiene la validación con la fecha local del servidor.
 
+> **Actualización búsqueda avanzada (implementada):**
+> - Nuevo enum `HotelPropertyType` (`HOTEL`, `APARTMENT`, `RESORT`, `HOSTEL`) y columna `Hotel.propertyType` (default `HOTEL`) con migración `20261215200000_hotel_property_type` e índice `(status, propertyType)`. El seed asigna tipos variados a los hoteles demo.
+> - La disponibilidad acepta `rooms` (default 1). Regla v1: `guestsPerRoom = ceil(guests / rooms)`; se exige un tipo `ACTIVE` con `capacity >= guestsPerRoom` y al menos `rooms` unidades disponibles del mismo tipo. No se combinan tipos de habitación distintos.
+> - El catálogo puede filtrar por disponibilidad antes de paginar mediante `AvailabilityService.findAvailableHotelIds`; el proveedor de reservas (vacío en v1) sigue siendo el punto de extensión para descontar solapamientos.
+
+> **Actualización tarjeta pública (implementada):**
+> - `Hotel.amenities` es `String[]` (default vacío), con migración `20261215210000_hotel_amenities`; el seed carga amenidades de ejemplo. El DTO admin acepta hasta 30 amenidades de 40 caracteres y el servicio recorta/elimina vacíos/deduplica.
+> - `HotelResponseDto` añade `amenities`, `priceFrom` y `currency`. `priceFrom`/`currency` no se persisten: se calculan con el tipo de habitación `ACTIVE` de menor `basePrice` incluido en la consulta de listado/detalle.
+> - La tarjeta pública muestra media o placeholder “Foto del hotel”, badge de tipo, favorito local (`localStorage`), ciudad/país, reseñas reales o “Sin reseñas”, hasta 3 amenidades y “+N más”, precio “Desde” y CTA “Ver hotel”.
+> - Siguen fuera de alcance las ofertas, la cancelación gratuita, los barrios/zonas y las reseñas reales; no se muestran datos inventados. La calificación usa la escala existente 0–5.
+
 ### 6.2 Propuesta de `schema.prisma`
 
 ```prisma
@@ -456,8 +467,20 @@ Público `GET /api/v1/hotels`:
 > - `GET /api/v1/hotels` acepta `search`, `city` (coincidencia parcial insensible a mayúsculas), `sortBy` (`name`, `city`, `createdAt`), `sortOrder` (`asc`, `desc`), `page` y `limit` (máximo 50). Por defecto: `sortBy=name`, `sortOrder=asc`, con desempate por `id`.
 > - `status` solo lo usa el ADMIN en la API; sin token el backend siempre restringe a `ACTIVE`. El catálogo público envía además `status=ACTIVE` para que una sesión ADMIN tampoco muestre inactivos.
 > - Nuevo endpoint público `GET /api/v1/hotels/cities`: ciudades distintas de hoteles activos, ordenadas.
-> - No se implementan `minRating`, `maxRating`, `sortBy=rating`, filtro por precio ni tipo de hotel. `sortBy=rating` responde `400`.
+> - No se implementan `minRating`, `maxRating`, `sortBy=rating` ni filtro por precio. `sortBy=rating` responde `400`.
 > - Los endpoints administrativos siguen bajo `/api/v1/hotels` (no existe el prefijo `/api/v1/admin/...`).
+
+> **Actualización búsqueda avanzada (implementada):**
+> - `GET /api/v1/hotels` añade `destination` (nombre o ciudad, parcial e insensible a mayúsculas), `propertyType`, `checkIn`, `checkOut`, `adults` (1–50), `children` (0–50) y `rooms` (1–50). `checkIn` y `checkOut` deben enviarse juntos; el filtro de disponibilidad solo se aplica si ambos están presentes. Sin fechas, la ocupación no filtra.
+> - El filtro de disponibilidad se calcula sobre todos los hoteles candidatos antes de paginar, para que `totalItems` y `totalPages` sean correctos. No se hace una consulta por hotel para obtener la portada.
+> - `GET /api/v1/hotels/:id/availability` acepta `rooms` (default 1) y la respuesta incluye `rooms`. Regla v1: capacidad por habitación `ceil(guests / rooms)` y `rooms` unidades disponibles de un mismo tipo; no se combinan tipos.
+> - La experiencia pública envía por defecto `propertyType=HOTEL`; `/hotels` sin fechas muestra todos los hoteles `HOTEL` activos. El campo Destino se apoya en las ciudades activas de `/hotels/cities` y también acepta el nombre de un hotel.
+> - Siguen fuera de alcance los filtros por precio y por calificación, las reseñas y la comparación de precios/opiniones; el texto de portada se ajustó a las capacidades reales.
+
+> **Actualización tarjeta pública (implementada):**
+> - La respuesta de hotel añade `amenities` (texto), `priceFrom` (número o `null`) y `currency` (código ISO o `null`). `priceFrom` es el menor `basePrice` entre los tipos `ACTIVE` del hotel; no depende de las fechas de la búsqueda.
+> - La tarjeta usa el tipo de alojamiento como badge; las ofertas/cancelación gratuita no están modeladas y no se renderizan. Los favoritos son locales al dispositivo (`nts.favoriteHotels`) y no se sincronizan con backend.
+> - El formulario admin añade el campo Amenidades como lista separada por comas; el backend normaliza el arreglo. Las pruebas cubren creación/actualización, precio mínimo, tarjeta, favoritos y E2E de navegador.
 
 ### 7.4 Ejemplos de respuesta
 

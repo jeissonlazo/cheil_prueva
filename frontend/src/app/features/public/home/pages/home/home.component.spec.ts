@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextWeekendRange, toApiDate } from '../../../../../shared/utils/date.util';
 import type { Hotel } from '../../../../hotels/models/hotel.model';
 import { HotelsService } from '../../../../hotels/services/hotels.service';
 import { HomeComponent } from './home.component';
@@ -14,10 +15,14 @@ const hotel: Hotel = {
   address: 'Calle 10 # 20-30',
   city: 'Bogotá',
   country: 'Colombia',
+  propertyType: 'HOTEL',
+  amenities: ['Wi-Fi', 'Desayuno'],
   status: 'ACTIVE',
   rating: null,
   reviewCount: 0,
   primaryPhotoUrl: 'https://res.cloudinary.com/demo/image/upload/central.jpg',
+  priceFrom: 180000,
+  currency: 'COP',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -76,41 +81,59 @@ describe('HomeComponent', () => {
     expect(text).toContain('Encuentra tu próximo hotel');
     expect(text).toContain('Hotel Central');
     expect(text).toContain('Sin reseñas');
+    expect(text).toContain('2 adultos · 1 habitación');
     expect(text).not.toContain('/ 5');
     expect(
       fixture.nativeElement.querySelector('app-hotel-card img')?.getAttribute('src'),
     ).toBe(hotel.primaryPhotoUrl);
 
-    const citySelect = fixture.nativeElement.querySelector(
-      '#home-search-city',
-    ) as HTMLSelectElement;
-    expect(citySelect.options.length).toBe(3);
+    expect(fixture.nativeElement.querySelector('app-hotel-search-bar')).not.toBeNull();
+    expect(
+      (fixture.nativeElement.querySelector('#hotel-search-destination') as HTMLInputElement)
+        .placeholder,
+    ).toBe('Ciudad o nombre del hotel');
+    expect(
+      fixture.nativeElement.querySelectorAll('#hotel-search-cities option').length,
+    ).toBe(2);
   });
 
-  it('navega al catálogo con la búsqueda y la ciudad seleccionadas', async () => {
+  it('navega al catálogo con destino, tipo, fechas y ocupación', async () => {
     const fixture = await render();
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const { checkIn, checkOut } = nextWeekendRange();
 
-    const searchInput = fixture.nativeElement.querySelector(
-      '#home-search-name',
+    const destinationInput = fixture.nativeElement.querySelector(
+      '#hotel-search-destination',
     ) as HTMLInputElement;
-    searchInput.value = '  Central  ';
-    searchInput.dispatchEvent(new Event('input'));
+    destinationInput.value = '  Cartagena  ';
+    destinationInput.dispatchEvent(new Event('input'));
 
-    const citySelect = fixture.nativeElement.querySelector(
-      '#home-search-city',
-    ) as HTMLSelectElement;
-    citySelect.value = 'Cartagena';
-    citySelect.dispatchEvent(new Event('change'));
+    const tab = Array.from(
+      fixture.nativeElement.querySelectorAll(
+        '.hotel-search-bar__tab',
+      ) as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Apartamentos'));
+    expect(tab).toBeDefined();
+    tab?.click();
     fixture.detectChanges();
 
-    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+    const form = fixture.nativeElement.querySelector(
+      'app-hotel-search-bar form',
+    ) as HTMLFormElement;
     form.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
 
     expect(navigateSpy).toHaveBeenCalledWith(['/hotels'], {
-      queryParams: { search: 'Central', city: 'Cartagena' },
+      queryParams: {
+        propertyType: 'APARTMENT',
+        adults: '2',
+        children: '0',
+        rooms: '1',
+        destination: 'Cartagena',
+        checkIn: toApiDate(checkIn),
+        checkOut: toApiDate(checkOut),
+      },
     });
   });
 
@@ -153,7 +176,7 @@ describe('HomeComponent', () => {
 
     const fixture = await render();
 
-    expect(fixture.nativeElement.textContent).toContain('No hay hoteles activos por ahora');
+    expect(fixture.nativeElement.textContent).toContain('No hay alojamientos activos por ahora');
     expect(fixture.nativeElement.querySelector('app-hotel-card')).toBeNull();
   });
 });

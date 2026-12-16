@@ -20,10 +20,14 @@ const hotel: Hotel = {
   address: 'Calle 10 # 20-30',
   city: 'Bogotá',
   country: 'Colombia',
+  propertyType: 'HOTEL',
+  amenities: [],
   status: 'ACTIVE',
   rating: null,
   reviewCount: 0,
   primaryPhotoUrl: null,
+  priceFrom: null,
+  currency: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -71,12 +75,27 @@ const roomTypes: RoomType[] = [
 describe('HotelDetailComponent', () => {
   let hotelsService: { getById: ReturnType<typeof vi.fn> };
   let hotelPhotosService: { list: ReturnType<typeof vi.fn> };
-  let roomsService: { listRoomTypes: ReturnType<typeof vi.fn> };
+  let roomsService: {
+    listRoomTypes: ReturnType<typeof vi.fn>;
+    getAvailability: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     hotelsService = { getById: vi.fn().mockReturnValue(of(hotel)) };
     hotelPhotosService = { list: vi.fn().mockReturnValue(of(photos)) };
-    roomsService = { listRoomTypes: vi.fn().mockReturnValue(of(roomTypes)) };
+    roomsService = {
+      listRoomTypes: vi.fn().mockReturnValue(of(roomTypes)),
+      getAvailability: vi.fn().mockReturnValue(
+        of({
+          hotelId: hotel.id,
+          checkIn: '2099-01-10',
+          checkOut: '2099-01-12',
+          guests: 4,
+          rooms: 2,
+          roomTypes: [],
+        }),
+      ),
+    };
 
     await TestBed.configureTestingModule({
       providers: [
@@ -122,6 +141,30 @@ describe('HotelDetailComponent', () => {
         ?.getAttribute('src'),
     ).toBe(photos[0].url);
     expect(TestBed.inject(Title).getTitle()).toBe('Hotel Central · NTS Hoteles');
+  });
+
+  it('prellena y consulta la disponibilidad con los parámetros de la búsqueda', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(
+      `/hotels/${hotel.id}?checkIn=2099-01-10&checkOut=2099-01-12&guests=4&rooms=2`,
+      HotelDetailComponent,
+    );
+    harness.detectChanges();
+
+    expect(roomsService.getAvailability).toHaveBeenCalledWith(hotel.id, {
+      checkIn: '2099-01-10',
+      checkOut: '2099-01-12',
+      guests: 4,
+      rooms: 2,
+    });
+
+    const element = harness.routeNativeElement as HTMLElement;
+    expect((element.querySelector('#public-availability-guests') as HTMLInputElement).value).toBe(
+      '4',
+    );
+    expect((element.querySelector('#public-availability-rooms') as HTMLInputElement).value).toBe(
+      '2',
+    );
   });
 
   it('oculta un hotel inactivo aunque el backend lo devuelva', async () => {

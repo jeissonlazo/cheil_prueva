@@ -5,7 +5,11 @@ import { HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
-import type { Hotel } from '../../models/hotel.model';
+import {
+  HOTEL_PROPERTY_TYPE_OPTIONS,
+  type Hotel,
+  type HotelPropertyType,
+} from '../../models/hotel.model';
 import { HotelStatusBadgeComponent } from '../hotel-status-badge/hotel-status-badge.component';
 
 @Component({
@@ -30,4 +34,8 @@ export class HotelTableComponent {
   readonly edit = output<Hotel>();
   readonly toggleStatus = output<Hotel>();
   readonly delete = output<Hotel>();
+
+  protected hotelPropertyTypeLabel(type: HotelPropertyType): string {
+    return HOTEL_PROPERTY_TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type;
+  }
 }

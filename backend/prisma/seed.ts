@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import {
+  HotelPropertyType,
   HotelStatus,
   RoomTypeStatus,
   RoomUnitStatus,
@@ -59,6 +60,8 @@ interface SeedHotel {
   address: string;
   city: string;
   country: string;
+  propertyType: HotelPropertyType;
+  amenities: string[];
   status: HotelStatus;
 }
 
@@ -70,6 +73,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Calle 10 # 20-30',
     city: 'Bogotá',
     country: 'Colombia',
+    propertyType: HotelPropertyType.HOTEL,
+    amenities: ['Wi-Fi', 'Desayuno', 'Estacionamiento'],
     status: HotelStatus.ACTIVE,
   },
   {
@@ -79,6 +84,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. San Martín # 7-10',
     city: 'Cartagena',
     country: 'Colombia',
+    propertyType: HotelPropertyType.HOTEL,
+    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Restaurante', 'Bar'],
     status: HotelStatus.ACTIVE,
   },
   {
@@ -88,6 +95,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Carrera 43A # 1-50',
     city: 'Medellín',
     country: 'Colombia',
+    propertyType: HotelPropertyType.APARTMENT,
+    amenities: ['Wi-Fi', 'Cocina', 'Gimnasio', 'Lavandería'],
     status: HotelStatus.ACTIVE,
   },
   {
@@ -97,6 +106,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Calle 5 # 30-20',
     city: 'Cali',
     country: 'Colombia',
+    propertyType: HotelPropertyType.HOTEL,
+    amenities: ['Wi-Fi', 'Estacionamiento', 'Aire acondicionado'],
     status: HotelStatus.INACTIVE,
   },
   {
@@ -106,6 +117,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Carrera 1 # 2-10',
     city: 'Santa Marta',
     country: 'Colombia',
+    propertyType: HotelPropertyType.RESORT,
+    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Spa', 'Restaurante'],
     status: HotelStatus.ACTIVE,
   },
   {
@@ -115,6 +128,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Calle 40 # 25-15',
     city: 'Villavicencio',
     country: 'Colombia',
+    propertyType: HotelPropertyType.HOTEL,
+    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Zona infantil'],
     status: HotelStatus.ACTIVE,
   },
   {
@@ -124,6 +139,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Carrera 22 # 18-30',
     city: 'Manizales',
     country: 'Colombia',
+    propertyType: HotelPropertyType.HOSTEL,
+    amenities: ['Wi-Fi', 'Desayuno', 'Cafetería'],
     status: HotelStatus.INACTIVE,
   },
   {
@@ -133,6 +150,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. Colombia # 3-20',
     city: 'San Andrés',
     country: 'Colombia',
+    propertyType: HotelPropertyType.RESORT,
+    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Playa', 'Restaurante'],
     status: HotelStatus.ACTIVE,
   },
   {
@@ -142,6 +161,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. Constitución # 500',
     city: 'Monterrey',
     country: 'México',
+    propertyType: HotelPropertyType.HOTEL,
+    amenities: ['Wi-Fi', 'Desayuno', 'Gimnasio', 'Estacionamiento'],
     status: HotelStatus.ACTIVE,
   },
   {
@@ -151,6 +172,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. Larco # 120',
     city: 'Lima',
     country: 'Perú',
+    propertyType: HotelPropertyType.HOTEL,
+    amenities: ['Wi-Fi', 'Desayuno', 'Bar', 'Aire acondicionado'],
     status: HotelStatus.ACTIVE,
   },
   {
@@ -160,6 +183,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. Grau # 250',
     city: 'Ica',
     country: 'Perú',
+    propertyType: HotelPropertyType.HOTEL,
+    amenities: ['Piscina', 'Desayuno', 'Wi-Fi'],
     status: HotelStatus.ACTIVE,
   },
   {
@@ -169,6 +194,8 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Carrera 14 # 8-25',
     city: 'Armenia',
     country: 'Colombia',
+    propertyType: HotelPropertyType.HOSTEL,
+    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Zona de fogata', 'Cocina'],
     status: HotelStatus.ACTIVE,
   },
 ];
@@ -182,6 +209,8 @@ async function upsertHotel(hotel: SeedHotel): Promise<void> {
       address: hotel.address,
       city: hotel.city,
       country: hotel.country,
+      propertyType: hotel.propertyType,
+      amenities: hotel.amenities,
       status: hotel.status,
     },
     create: hotel,

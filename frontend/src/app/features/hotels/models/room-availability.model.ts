@@ -2,6 +2,7 @@ export interface RoomAvailabilityQuery {
   checkIn: string;
   checkOut: string;
   guests: number;
+  rooms?: number;
 }
 
 export interface AvailabilityRoomType {
@@ -18,5 +19,6 @@ export interface RoomAvailabilityResponse {
   checkIn: string;
   checkOut: string;
   guests: number;
+  rooms: number;
   roomTypes: AvailabilityRoomType[];
 }

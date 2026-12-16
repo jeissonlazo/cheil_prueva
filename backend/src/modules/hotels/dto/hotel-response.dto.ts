@@ -1,5 +1,8 @@
 import type { HotelEntity } from '../entities/hotel.entity.js';
-import type { HotelStatus } from '../../../generated/prisma/enums.js';
+import type {
+  HotelPropertyType,
+  HotelStatus,
+} from '../../../generated/prisma/enums.js';
 
 /** Representación pública de un hotel (nunca se expone la entidad Prisma). */
 export class HotelResponseDto {
@@ -9,10 +12,14 @@ export class HotelResponseDto {
   address!: string;
   city!: string;
   country!: string;
+  propertyType!: HotelPropertyType;
+  amenities!: string[];
   status!: HotelStatus;
   rating!: number | null;
   reviewCount!: number;
   primaryPhotoUrl!: string | null;
+  priceFrom!: number | null;
+  currency!: string | null;
   createdAt!: Date;
   updatedAt!: Date;
 }
@@ -31,9 +38,13 @@ export interface PaginatedHotelsResponse {
 
 export type HotelWithCover = HotelEntity & {
   photos?: Array<{ url: string }>;
+  /** Tipo activo más económico; se ordena y recorta en la consulta. */
+  roomTypes?: Array<{ basePrice: unknown; currency: string }>;
 };
 
 export function toHotelResponse(hotel: HotelWithCover): HotelResponseDto {
+  const cheapestRoomType = hotel.roomTypes?.[0];
+
   return {
     id: hotel.id,
     name: hotel.name,
@@ -41,6 +52,8 @@ export function toHotelResponse(hotel: HotelWithCover): HotelResponseDto {
     address: hotel.address,
     city: hotel.city,
     country: hotel.country,
+    propertyType: hotel.propertyType,
+    amenities: hotel.amenities ?? [],
     status: hotel.status,
     rating:
       hotel.ratingAvg === null || hotel.ratingAvg === undefined
@@ -48,6 +61,8 @@ export function toHotelResponse(hotel: HotelWithCover): HotelResponseDto {
         : Number(hotel.ratingAvg),
     reviewCount: hotel.reviewCount ?? 0,
     primaryPhotoUrl: hotel.photos?.[0]?.url ?? null,
+    priceFrom: cheapestRoomType ? Number(cheapestRoomType.basePrice) : null,
+    currency: cheapestRoomType?.currency ?? null,
     createdAt: hotel.createdAt,
     updatedAt: hotel.updatedAt,
   };

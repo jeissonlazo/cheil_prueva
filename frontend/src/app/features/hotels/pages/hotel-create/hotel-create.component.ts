@@ -74,6 +74,8 @@ export class HotelCreateComponent {
         address: value.address,
         city: value.city,
         country: value.country,
+        propertyType: value.propertyType,
+        amenities: value.amenities,
         status: value.status,
       })
       .pipe(

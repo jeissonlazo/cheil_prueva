@@ -47,7 +47,10 @@
       <app-hotel-gallery [photos]="photos()" />
       <app-hotel-information [hotel]="currentHotel" />
       <app-room-type-list [roomTypes]="roomTypes()" />
-      <app-availability-search [hotelId]="currentHotel.id" />
+      <app-availability-search
+        [hotelId]="currentHotel.id"
+        [initialQuery]="initialAvailabilityQuery()"
+      />
     </div>
   }
 </div>

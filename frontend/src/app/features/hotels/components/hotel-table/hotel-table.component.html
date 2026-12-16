@@ -5,6 +5,7 @@
       <tr hlmTr>
         <th hlmTh>Hotel</th>
         <th hlmTh>Ubicación</th>
+        <th hlmTh>Tipo</th>
         <th hlmTh>Estado</th>
         <th hlmTh class="hidden md:table-cell">Creado</th>
         <th hlmTh class="text-right">Acciones</th>
@@ -23,6 +24,7 @@
             <div>{{ hotel.address }}</div>
             <div class="text-muted-foreground text-xs">{{ hotel.city }}, {{ hotel.country }}</div>
           </td>
+          <td hlmTd>{{ hotelPropertyTypeLabel(hotel.propertyType) }}</td>
           <td hlmTd>
             <app-hotel-status-badge [status]="hotel.status" />
           </td>

@@ -12,7 +12,7 @@
   </div>
 
   <form
-    class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto] lg:items-start"
+    class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_8rem_auto] lg:items-start"
     [formGroup]="availabilityForm"
     (ngSubmit)="checkAvailability()"
     novalidate
@@ -61,6 +61,20 @@
       <hlm-field-error validator="min">Debe ser al menos 1 huésped.</hlm-field-error>
     </hlm-field>
 
+    <hlm-field>
+      <label hlmFieldLabel for="public-availability-rooms">Habitaciones</label>
+      <input
+        hlmInput
+        id="public-availability-rooms"
+        type="number"
+        min="1"
+        step="1"
+        formControlName="rooms"
+      />
+      <hlm-field-error validator="required">Indica las habitaciones.</hlm-field-error>
+      <hlm-field-error validator="min">Debe ser al menos 1 habitación.</hlm-field-error>
+    </hlm-field>
+
     <div class="flex flex-col gap-3">
       <span class="invisible text-sm leading-none font-medium select-none" aria-hidden="true">
         Consultar
@@ -95,8 +109,8 @@
         <hlm-empty-header>
           <h3 hlmEmptyTitle>Sin disponibilidad</h3>
           <p hlmEmptyDescription>
-            No se encontraron tipos de habitación disponibles para las fechas y huéspedes
-            seleccionados.
+            No se encontraron tipos de habitación disponibles para las fechas, huéspedes y
+            habitaciones seleccionados.
           </p>
         </hlm-empty-header>
       </hlm-empty>
@@ -105,7 +119,9 @@
         <p class="text-muted-foreground text-sm">
           Del {{ availability.checkIn }} al {{ availability.checkOut }} para
           {{ availability.guests }}
-          {{ availability.guests === 1 ? 'huésped' : 'huéspedes' }}.
+          {{ availability.guests === 1 ? 'huésped' : 'huéspedes' }} en
+          {{ availability.rooms }}
+          {{ availability.rooms === 1 ? 'habitación' : 'habitaciones' }}.
         </p>
 
         <div hlmTableContainer class="rounded-lg border">
@@ -139,7 +155,7 @@
     }
   } @else {
     <p class="text-muted-foreground mt-4 text-sm">
-      Selecciona un rango de fechas y huéspedes para consultar la disponibilidad.
+      Selecciona un rango de fechas, huéspedes y habitaciones para consultar la disponibilidad.
     </p>
   }
 </section>

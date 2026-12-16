@@ -14,10 +14,14 @@ const hotel: Hotel = {
   address: 'Calle 10 # 20-30',
   city: 'Bogotá',
   country: 'Colombia',
+  propertyType: 'HOTEL',
+  amenities: [],
   status: 'ACTIVE',
   rating: null,
   reviewCount: 0,
   primaryPhotoUrl: null,
+  priceFrom: null,
+  currency: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
@@ -71,6 +75,30 @@ describe('HotelsService', () => {
 
     const request = httpMock.expectOne((req) => req.url === `${environment.apiUrl}/hotels`);
     expect(request.request.params.keys()).toEqual(['page']);
+    request.flush(paginated);
+  });
+
+  it('envía destino, tipo, fechas y ocupación al listado', () => {
+    service
+      .list({
+        destination: '  Cartagena ',
+        propertyType: 'RESORT',
+        checkIn: '2099-01-10',
+        checkOut: '2099-01-12',
+        adults: 2,
+        children: 1,
+        rooms: 2,
+      })
+      .subscribe();
+
+    const request = httpMock.expectOne((req) => req.url === `${environment.apiUrl}/hotels`);
+    expect(request.request.params.get('destination')).toBe('Cartagena');
+    expect(request.request.params.get('propertyType')).toBe('RESORT');
+    expect(request.request.params.get('checkIn')).toBe('2099-01-10');
+    expect(request.request.params.get('checkOut')).toBe('2099-01-12');
+    expect(request.request.params.get('adults')).toBe('2');
+    expect(request.request.params.get('children')).toBe('1');
+    expect(request.request.params.get('rooms')).toBe('2');
     request.flush(paginated);
   });
 

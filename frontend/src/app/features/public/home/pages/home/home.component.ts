@@ -15,13 +15,25 @@ import { HlmEmptyImports } from '@spartan-ng/helm/empty';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { finalize, forkJoin } from 'rxjs';
 import { getApiErrorMessage } from '../../../../../shared/utils/api-error.util';
+import { nextWeekendRange, toApiDate } from '../../../../../shared/utils/date.util';
 import { HotelCardComponent } from '../../../hotel-catalog/components/hotel-card/hotel-card.component';
+import { HotelSearchBarComponent } from '../../../hotel-catalog/components/hotel-search-bar/hotel-search-bar.component';
+import {
+  DEFAULT_HOTEL_SEARCH_CRITERIA,
+  toHotelSearchQueryParams,
+  type HotelSearchCriteria,
+} from '../../../hotel-catalog/models/hotel-catalog-filters.model';
 import type { Hotel } from '../../../../hotels/models/hotel.model';
 import { HotelsService } from '../../../../hotels/services/hotels.service';
-import {
-  HomeSearchComponent,
-  type HomeSearchValue,
-} from '../../components/home-search/home-search.component';
+
+function homeSearchCriteria(): HotelSearchCriteria {
+  const { checkIn, checkOut } = nextWeekendRange();
+  return {
+    ...DEFAULT_HOTEL_SEARCH_CRITERIA,
+    checkIn: toApiDate(checkIn),
+    checkOut: toApiDate(checkOut),
+  };
+}
 
 @Component({
   selector: 'app-home',
@@ -31,7 +43,7 @@ import {
     HlmButtonImports,
     HlmEmptyImports,
     HlmSkeletonImports,
-    HomeSearchComponent,
+    HotelSearchBarComponent,
     HotelCardComponent,
   ],
   templateUrl: './home.component.html',
@@ -45,6 +57,7 @@ export class HomeComponent implements OnInit {
 
   protected readonly featuredLimit = 6;
   protected readonly skeletonCards = [1, 2, 3, 4, 5, 6];
+  protected readonly initialSearchCriteria = homeSearchCriteria();
 
   protected readonly hotels = signal<Hotel[]>([]);
   protected readonly cities = signal<string[]>([]);
@@ -64,16 +77,10 @@ export class HomeComponent implements OnInit {
     this.load();
   }
 
-  protected onSearch(value: HomeSearchValue): void {
-    const queryParams: Record<string, string> = {};
-    if (value.search) {
-      queryParams['search'] = value.search;
-    }
-    if (value.city) {
-      queryParams['city'] = value.city;
-    }
-
-    void this.router.navigate(['/hotels'], { queryParams });
+  protected onSearch(criteria: HotelSearchCriteria): void {
+    void this.router.navigate(['/hotels'], {
+      queryParams: toHotelSearchQueryParams(criteria),
+    });
   }
 
   private load(): void {
