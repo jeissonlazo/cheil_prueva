@@ -2,21 +2,17 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  computed,
   inject,
   input,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  type AbstractControl,
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  type ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDatePickerImports,provideHlmDatePickerConfig } from '@spartan-ng/helm/date-picker';
 import { HlmEmptyImports } from '@spartan-ng/helm/empty';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
@@ -24,19 +20,15 @@ import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import { finalize } from 'rxjs';
 import { getApiErrorMessage } from '../../../../../shared/utils/api-error.util';
+import {
+  addDays,
+  formatDateDisplay,
+  startOfToday,
+  toApiDate,
+} from '../../../../../shared/utils/date.util';
+import { dateRangeValidator } from '../../../../../shared/validators/form-validators';
 import type { RoomAvailabilityResponse } from '../../../../hotels/models/room-availability.model';
 import { RoomsService } from '../../../../hotels/services/rooms.service';
-
-function dateRangeValidator(control: AbstractControl): ValidationErrors | null {
-  const checkIn = control.get('checkIn')?.value as string | undefined;
-  const checkOut = control.get('checkOut')?.value as string | undefined;
-
-  if (!checkIn || !checkOut) {
-    return null;
-  }
-
-  return checkIn < checkOut ? null : { dateRange: true };
-}
 
 @Component({
   selector: 'app-availability-search',
@@ -45,17 +37,20 @@ function dateRangeValidator(control: AbstractControl): ValidationErrors | null {
     HlmAlertImports,
     HlmBadgeImports,
     HlmButtonImports,
+    HlmDatePickerImports,
     HlmEmptyImports,
     HlmFieldImports,
     HlmInputImports,
     HlmSpinnerImports,
     HlmTableImports,
   ],
+  providers: [
+	],
   templateUrl: './availability-search.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AvailabilitySearchComponent {
-  private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly formBuilder = inject(FormBuilder);
   private readonly roomsService = inject(RoomsService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -63,12 +58,27 @@ export class AvailabilitySearchComponent {
 
   protected readonly availabilityForm = this.formBuilder.group(
     {
-      checkIn: ['', Validators.required],
-      checkOut: ['', Validators.required],
-      guests: [2, [Validators.required, Validators.min(1)]],
+      checkIn: this.formBuilder.control<Date | null>(null, [Validators.required]),
+      checkOut: this.formBuilder.control<Date | null>(null, [Validators.required]),
+      guests: this.formBuilder.control(2, [Validators.required, Validators.min(1)]),
     },
     { validators: dateRangeValidator },
   );
+
+  /** La entrada no puede ser anterior a hoy. */
+  protected readonly minCheckInDate = startOfToday();
+
+  protected readonly formatDate = formatDateDisplay;
+
+  private readonly selectedCheckIn = toSignal(this.availabilityForm.controls.checkIn.valueChanges, {
+    initialValue: null,
+  });
+
+  /** La salida debe ser al menos el día siguiente a la entrada. */
+  protected readonly minCheckOutDate = computed(() => {
+    const checkIn = this.selectedCheckIn();
+    return checkIn ? addDays(checkIn, 1) : undefined;
+  });
 
   protected readonly loading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
@@ -85,14 +95,18 @@ export class AvailabilitySearchComponent {
     }
 
     const value = this.availabilityForm.getRawValue();
+    if (!value.checkIn || !value.checkOut) {
+      return;
+    }
+
     this.loading.set(true);
     this.errorMessage.set(null);
     this.result.set(null);
 
     this.roomsService
       .getAvailability(this.hotelId(), {
-        checkIn: value.checkIn,
-        checkOut: value.checkOut,
+        checkIn: toApiDate(value.checkIn),
+        checkOut: toApiDate(value.checkOut),
         guests: Number(value.guests),
       })
       .pipe(

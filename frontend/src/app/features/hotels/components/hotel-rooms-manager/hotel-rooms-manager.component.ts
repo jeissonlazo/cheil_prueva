@@ -8,15 +8,8 @@ import {
   input,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  Validators,
-  type AbstractControl,
-  type ValidationErrors,
-  type ValidatorFn,
-} from '@angular/forms';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BrnDialogClose } from '@spartan-ng/brain/dialog';
 import { toast } from '@spartan-ng/brain/sonner';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
@@ -24,6 +17,7 @@ import { HlmAlertDialogImports } from '@spartan-ng/helm/alert-dialog';
 import { HlmBadgeImports } from '@spartan-ng/helm/badge';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
+import { HlmDatePickerImports } from '@spartan-ng/helm/date-picker';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmEmptyImports } from '@spartan-ng/helm/empty';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
@@ -33,6 +27,13 @@ import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { finalize, forkJoin } from 'rxjs';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error.util';
+import {
+  addDays,
+  formatDateDisplay,
+  startOfToday,
+  toApiDate,
+} from '../../../../shared/utils/date.util';
+import { dateRangeValidator } from '../../../../shared/validators/form-validators';
 import type {
   RoomAvailabilityQuery,
   RoomAvailabilityResponse,
@@ -51,21 +52,8 @@ import {
 
 type RoomsTab = 'types' | 'units' | 'availability';
 
-const dateRangeValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
-  const checkIn = control.get('checkIn')?.value as string | null | undefined;
-  const checkOut = control.get('checkOut')?.value as string | null | undefined;
-
-  if (!checkIn || !checkOut) {
-    return null;
-  }
-
-  return checkOut > checkIn ? null : { dateRange: true };
-};
-
 function sortRoomTypes(types: RoomType[]): RoomType[] {
-  return [...types].sort((a, b) =>
-    a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }),
-  );
+  return [...types].sort((a, b) => a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
 }
 
 function sortRoomUnits(units: RoomUnit[]): RoomUnit[] {
@@ -93,6 +81,7 @@ function sortRoomUnits(units: RoomUnit[]): RoomUnit[] {
     HlmBadgeImports,
     HlmButtonImports,
     HlmCardImports,
+    HlmDatePickerImports,
     HlmEmptyImports,
     HlmFieldImports,
     HlmInputImports,
@@ -108,7 +97,7 @@ export class HotelRoomsManagerComponent implements OnInit {
   private readonly roomsService = inject(RoomsService);
   private readonly dialog = inject(HlmDialogService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly formBuilder = inject(NonNullableFormBuilder);
+  private readonly formBuilder = inject(FormBuilder);
 
   readonly hotelId = input.required<string>();
 
@@ -149,15 +138,27 @@ export class HotelRoomsManagerComponent implements OnInit {
 
   protected readonly availabilityForm = this.formBuilder.group(
     {
-      checkIn: ['', [Validators.required]],
-      checkOut: ['', [Validators.required]],
-      guests: [
-        2,
-        [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)],
-      ],
+      checkIn: this.formBuilder.control<Date | null>(null, [Validators.required]),
+      checkOut: this.formBuilder.control<Date | null>(null, [Validators.required]),
+      guests: [2, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]],
     },
     { validators: dateRangeValidator },
   );
+
+  /** La entrada no puede ser anterior a hoy. */
+  protected readonly minCheckInDate = startOfToday();
+
+  protected readonly formatDate = formatDateDisplay;
+
+  private readonly selectedCheckIn = toSignal(this.availabilityForm.controls.checkIn.valueChanges, {
+    initialValue: null,
+  });
+
+  /** La salida debe ser al menos el día siguiente a la entrada. */
+  protected readonly minCheckOutDate = computed(() => {
+    const checkIn = this.selectedCheckIn();
+    return checkIn ? addDays(checkIn, 1) : undefined;
+  });
 
   protected readonly availabilityLoading = signal(false);
   protected readonly availabilityError = signal<string | null>(null);
@@ -191,9 +192,7 @@ export class HotelRoomsManagerComponent implements OnInit {
     const term = this.unitSearch().trim().toLowerCase();
     const typeFilter = this.unitTypeFilter();
     const statusFilter = this.unitStatusFilter();
-    const typeNames = new Map(
-      this.roomTypes().map((type) => [type.id, type.name.toLowerCase()]),
-    );
+    const typeNames = new Map(this.roomTypes().map((type) => [type.id, type.name.toLowerCase()]));
 
     return this.units().filter((unit) => {
       if (typeFilter !== 'ALL' && unit.roomTypeId !== typeFilter) {
@@ -247,10 +246,7 @@ export class HotelRoomsManagerComponent implements OnInit {
   }
 
   protected roomTypeName(roomTypeId: string): string {
-    return (
-      this.roomTypes().find((type) => type.id === roomTypeId)?.name ??
-      'Tipo no disponible'
-    );
+    return this.roomTypes().find((type) => type.id === roomTypeId)?.name ?? 'Tipo no disponible';
   }
 
   protected typeUnitCount(roomTypeId: string): number {
@@ -303,9 +299,7 @@ export class HotelRoomsManagerComponent implements OnInit {
           toast.success('Tipo de habitación eliminado');
         },
         error: (error: unknown) => {
-          toast.error(
-            getApiErrorMessage(error, 'No se pudo eliminar el tipo de habitación.'),
-          );
+          toast.error(getApiErrorMessage(error, 'No se pudo eliminar el tipo de habitación.'));
           this.loadRooms(false);
         },
       });
@@ -339,9 +333,13 @@ export class HotelRoomsManagerComponent implements OnInit {
     }
 
     const value = this.availabilityForm.getRawValue();
+    if (!value.checkIn || !value.checkOut) {
+      return;
+    }
+
     const query: RoomAvailabilityQuery = {
-      checkIn: value.checkIn,
-      checkOut: value.checkOut,
+      checkIn: toApiDate(value.checkIn),
+      checkOut: toApiDate(value.checkOut),
       guests: Number(value.guests),
     };
 

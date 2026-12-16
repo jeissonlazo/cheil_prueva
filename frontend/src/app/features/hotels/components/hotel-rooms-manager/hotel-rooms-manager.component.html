@@ -23,9 +23,7 @@
           type="button"
           size="sm"
           [disabled]="loading() || errorMessage() !== null || roomTypes().length === 0"
-          [attr.title]="
-            roomTypes().length === 0 ? 'Primero crea un tipo de habitación' : null
-          "
+          [attr.title]="roomTypes().length === 0 ? 'Primero crea un tipo de habitación' : null"
           (click)="openCreateUnit()"
         >
           Nueva unidad
@@ -83,16 +81,24 @@
           <p class="text-muted-foreground mt-1 text-xs">Habitaciones físicas registradas</p>
         </div>
         <div class="rounded-xl border bg-muted/30 p-4" data-stat="available">
-          <p class="text-muted-foreground flex items-center gap-2 text-xs font-medium uppercase tracking-wide">
-            <span class="hotel-rooms-manager__status-dot hotel-rooms-manager__status-dot--available"></span>
+          <p
+            class="text-muted-foreground flex items-center gap-2 text-xs font-medium uppercase tracking-wide"
+          >
+            <span
+              class="hotel-rooms-manager__status-dot hotel-rooms-manager__status-dot--available"
+            ></span>
             Disponibles
           </p>
           <p class="mt-2 text-2xl font-semibold">{{ availableUnitCount() }}</p>
           <p class="text-muted-foreground mt-1 text-xs">Estado operativo</p>
         </div>
         <div class="rounded-xl border bg-muted/30 p-4" data-stat="maintenance">
-          <p class="text-muted-foreground flex items-center gap-2 text-xs font-medium uppercase tracking-wide">
-            <span class="hotel-rooms-manager__status-dot hotel-rooms-manager__status-dot--maintenance"></span>
+          <p
+            class="text-muted-foreground flex items-center gap-2 text-xs font-medium uppercase tracking-wide"
+          >
+            <span
+              class="hotel-rooms-manager__status-dot hotel-rooms-manager__status-dot--maintenance"
+            ></span>
             Mantenimiento
           </p>
           <p class="mt-2 text-2xl font-semibold">{{ maintenanceUnitCount() }}</p>
@@ -199,10 +205,7 @@
                           </p>
                         }
                       </div>
-                      <span
-                        hlmBadge
-                        [variant]="type.status === 'ACTIVE' ? 'secondary' : 'outline'"
-                      >
+                      <span hlmBadge [variant]="type.status === 'ACTIVE' ? 'secondary' : 'outline'">
                         {{ typeStatusLabels[type.status] }}
                       </span>
                     </div>
@@ -471,27 +474,35 @@
               (ngSubmit)="checkAvailability()"
               novalidate
             >
-              <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:items-end">
+              <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 xl:items-start">
                 <hlm-field>
                   <label hlmFieldLabel for="availability-checkin">Entrada</label>
-                  <input
-                    hlmInput
-                    id="availability-checkin"
-                    type="date"
+                  <hlm-date-picker
                     formControlName="checkIn"
-                  />
+                    [minDate]="minCheckInDate"
+                    [formatDate]="formatDate"
+                    [autoCloseOnSelect]="true"
+                  >
+                    <hlm-date-picker-trigger buttonId="availability-checkin" class="w-full">
+                      Selecciona la fecha
+                    </hlm-date-picker-trigger>
+                  </hlm-date-picker>
                   <hlm-field-error validator="required">
                     Selecciona la fecha de entrada.
                   </hlm-field-error>
                 </hlm-field>
                 <hlm-field>
                   <label hlmFieldLabel for="availability-checkout">Salida</label>
-                  <input
-                    hlmInput
-                    id="availability-checkout"
-                    type="date"
+                  <hlm-date-picker
                     formControlName="checkOut"
-                  />
+                    [minDate]="minCheckOutDate()"
+                    [formatDate]="formatDate"
+                    [autoCloseOnSelect]="true"
+                  >
+                    <hlm-date-picker-trigger buttonId="availability-checkout" class="w-full">
+                      Selecciona la fecha
+                    </hlm-date-picker-trigger>
+                  </hlm-date-picker>
                   <hlm-field-error validator="required">
                     Selecciona la fecha de salida.
                   </hlm-field-error>
@@ -512,14 +523,22 @@
                     Debe ser un número entero.
                   </hlm-field-error>
                 </hlm-field>
-                <button hlmBtn type="submit" [disabled]="availabilityLoading()">
-                  @if (availabilityLoading()) {
-                    <hlm-spinner aria-label="Consultando disponibilidad" />
-                    Consultando...
-                  } @else {
-                    Consultar disponibilidad
-                  }
-                </button>
+                <div class="flex flex-col gap-3">
+                  <span
+                    class="invisible text-sm leading-none font-medium select-none"
+                    aria-hidden="true"
+                  >
+                    Consultar
+                  </span>
+                  <button hlmBtn type="submit" [disabled]="availabilityLoading()">
+                    @if (availabilityLoading()) {
+                      <hlm-spinner aria-label="Consultando disponibilidad" />
+                      Consultando...
+                    } @else {
+                      Consultar disponibilidad
+                    }
+                  </button>
+                </div>
               </div>
 
               @if (
@@ -550,8 +569,8 @@
               } @else {
                 <div class="space-y-3">
                   <p class="text-muted-foreground text-sm">
-                    {{ result.checkIn }} → {{ result.checkOut }} ·
-                    {{ result.guests }} {{ result.guests === 1 ? 'huésped' : 'huéspedes' }} ·
+                    {{ result.checkIn }} → {{ result.checkOut }} · {{ result.guests }}
+                    {{ result.guests === 1 ? 'huésped' : 'huéspedes' }} ·
                     {{ result.roomTypes.length }}
                     {{ result.roomTypes.length === 1 ? 'tipo' : 'tipos' }}
                   </p>

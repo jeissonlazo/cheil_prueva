@@ -152,7 +152,9 @@ describe('HotelRoomsManagerComponent', () => {
 
     expect(roomsServiceMock.listRoomTypes).toHaveBeenCalledWith(hotelId);
     expect(roomsServiceMock.listRoomUnits).toHaveBeenCalledWith(hotelId);
-    expect(fixture.nativeElement.querySelectorAll('.hotel-rooms-manager__type-card')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelectorAll('.hotel-rooms-manager__type-card')).toHaveLength(
+      2,
+    );
 
     const stat = (name: string) =>
       fixture.nativeElement.querySelector(`[data-stat="${name}"]`) as HTMLElement;
@@ -166,12 +168,12 @@ describe('HotelRoomsManagerComponent', () => {
 
     const unitCards = fixture.nativeElement.querySelectorAll('.hotel-rooms-manager__unit-card');
     expect(unitCards).toHaveLength(3);
-    expect(
-      fixture.nativeElement.querySelector('[data-room-number="101"]').textContent,
-    ).toContain('Disponible');
-    expect(
-      fixture.nativeElement.querySelector('[data-room-number="102"]').textContent,
-    ).toContain('Mantenimiento');
+    expect(fixture.nativeElement.querySelector('[data-room-number="101"]').textContent).toContain(
+      'Disponible',
+    );
+    expect(fixture.nativeElement.querySelector('[data-room-number="102"]').textContent).toContain(
+      'Mantenimiento',
+    );
   });
 
   it('filtra unidades por estado, búsqueda y tipo', () => {
@@ -197,8 +199,7 @@ describe('HotelRoomsManagerComponent', () => {
     componentApi.selectTab('units');
     fixture.detectChanges();
 
-    const cards = () =>
-      fixture.nativeElement.querySelectorAll('.hotel-rooms-manager__unit-card');
+    const cards = () => fixture.nativeElement.querySelectorAll('.hotel-rooms-manager__unit-card');
 
     componentApi.unitStatusFilter.set('MAINTENANCE');
     fixture.detectChanges();
@@ -291,7 +292,9 @@ describe('HotelRoomsManagerComponent', () => {
 
     componentApi.selectTab('units');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.hotel-rooms-manager__unit-card')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelectorAll('.hotel-rooms-manager__unit-card')).toHaveLength(
+      1,
+    );
   });
 
   it('no abre el diálogo de unidad si aún no hay tipos', () => {
@@ -308,9 +311,7 @@ describe('HotelRoomsManagerComponent', () => {
     roomsServiceMock.listRoomUnits.mockReturnValue(of([makeUnit()]));
 
     const fixture = createComponent();
-    const card = fixture.nativeElement.querySelector(
-      '[data-type-name="Estándar"]',
-    ) as HTMLElement;
+    const card = fixture.nativeElement.querySelector('[data-type-name="Estándar"]') as HTMLElement;
     const deleteButton = Array.from(card.querySelectorAll('button')).find(
       (button) => button.textContent?.trim() === 'Eliminar',
     ) as HTMLButtonElement;
@@ -338,7 +339,9 @@ describe('HotelRoomsManagerComponent', () => {
     fixture.detectChanges();
     expect(roomsServiceMock.deleteRoomType).toHaveBeenCalledWith(hotelId, type.id);
     expect(toast.success).toHaveBeenCalledWith('Tipo de habitación eliminado');
-    expect(fixture.nativeElement.querySelectorAll('.hotel-rooms-manager__type-card')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('.hotel-rooms-manager__type-card')).toHaveLength(
+      0,
+    );
   });
 
   it('consulta disponibilidad y muestra los resultados', () => {
@@ -366,9 +369,12 @@ describe('HotelRoomsManagerComponent', () => {
     componentApi.selectTab('availability');
     fixture.detectChanges();
 
+    expect(fixture.nativeElement.querySelectorAll('hlm-date-picker')).toHaveLength(2);
+    expect(fixture.nativeElement.querySelector('input[type="date"]')).toBeNull();
+
     componentApi.availabilityForm.setValue({
-      checkIn: '2099-01-10',
-      checkOut: '2099-01-12',
+      checkIn: new Date(2099, 0, 10),
+      checkOut: new Date(2099, 0, 12),
       guests: 2,
     });
     componentApi.checkAvailability();
@@ -390,8 +396,8 @@ describe('HotelRoomsManagerComponent', () => {
     componentApi.selectTab('availability');
     fixture.detectChanges();
     componentApi.availabilityForm.setValue({
-      checkIn: '2099-01-12',
-      checkOut: '2099-01-12',
+      checkIn: new Date(2099, 0, 12),
+      checkOut: new Date(2099, 0, 12),
       guests: 2,
     });
     componentApi.availabilityForm.markAllAsTouched();

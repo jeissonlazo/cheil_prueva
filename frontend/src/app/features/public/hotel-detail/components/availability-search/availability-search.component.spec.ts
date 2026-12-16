@@ -1,10 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import type { FormGroup } from '@angular/forms';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomAvailabilityResponse } from '../../../../hotels/models/room-availability.model';
 import { RoomsService } from '../../../../hotels/services/rooms.service';
 import { AvailabilitySearchComponent } from './availability-search.component';
+
+interface AvailabilitySearchTestApi {
+  availabilityForm: FormGroup;
+}
+
+function parseLocalDate(value: string): Date {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
+}
 
 const hotelId = '11111111-1111-4111-8111-111111111111';
 
@@ -58,25 +68,14 @@ describe('AvailabilitySearchComponent', () => {
 
   function fillForm(
     fixture: ReturnType<typeof createComponent>,
-    values: { checkIn: string; checkOut: string; guests: string },
+    values: { checkIn: string; checkOut: string; guests: number },
   ): void {
-    const checkIn = fixture.nativeElement.querySelector(
-      '#public-availability-checkin',
-    ) as HTMLInputElement;
-    checkIn.value = values.checkIn;
-    checkIn.dispatchEvent(new Event('input'));
-
-    const checkOut = fixture.nativeElement.querySelector(
-      '#public-availability-checkout',
-    ) as HTMLInputElement;
-    checkOut.value = values.checkOut;
-    checkOut.dispatchEvent(new Event('input'));
-
-    const guests = fixture.nativeElement.querySelector(
-      '#public-availability-guests',
-    ) as HTMLInputElement;
-    guests.value = values.guests;
-    guests.dispatchEvent(new Event('input'));
+    const api = fixture.componentInstance as unknown as AvailabilitySearchTestApi;
+    api.availabilityForm.patchValue({
+      checkIn: parseLocalDate(values.checkIn),
+      checkOut: parseLocalDate(values.checkOut),
+      guests: values.guests,
+    });
     fixture.detectChanges();
   }
 
@@ -85,6 +84,39 @@ describe('AvailabilitySearchComponent', () => {
     form.dispatchEvent(new Event('submit'));
     fixture.detectChanges();
   }
+
+  it('abre el calendario del date picker y selecciona una fecha', async () => {
+    const fixture = createComponent();
+    const trigger = fixture.nativeElement.querySelector(
+      '#public-availability-checkin',
+    ) as HTMLButtonElement;
+
+    trigger.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const popoverContent = document.querySelector(
+      '[data-slot="popover-content"]',
+    ) as HTMLElement | null;
+    expect(popoverContent).not.toBeNull();
+    expect(popoverContent?.classList.contains('bg-popover')).toBe(true);
+
+    const cells = Array.from(
+      document.querySelectorAll('button[brnCalendarCellButton]'),
+    ) as HTMLButtonElement[];
+    const selectable = cells.find(
+      (cell) => !cell.disabled && cell.getAttribute('data-outside') === null,
+    );
+    expect(selectable).toBeDefined();
+
+    selectable!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const api = fixture.componentInstance as unknown as AvailabilitySearchTestApi;
+    expect(api.availabilityForm.controls['checkIn'].value).toBeInstanceOf(Date);
+    expect(trigger.textContent).not.toContain('Selecciona la fecha');
+  });
 
   it('no consulta si faltan fechas y muestra los errores requeridos', () => {
     const fixture = createComponent();
@@ -97,12 +129,27 @@ describe('AvailabilitySearchComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('no constituye una reserva');
   });
 
+  it('usa date pickers de Spartan en lugar de inputs de fecha nativos', () => {
+    const fixture = createComponent();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelectorAll('hlm-date-picker')).toHaveLength(2);
+    expect(element.querySelector('input[type="date"]')).toBeNull();
+
+    const checkInTrigger = element.querySelector('#public-availability-checkin') as HTMLElement;
+    const checkOutTrigger = element.querySelector('#public-availability-checkout') as HTMLElement;
+    expect(checkInTrigger.tagName.toLowerCase()).toBe('button');
+    expect(checkOutTrigger.tagName.toLowerCase()).toBe('button');
+    expect(checkInTrigger.textContent).toContain('Selecciona la fecha');
+    expect(checkOutTrigger.textContent).toContain('Selecciona la fecha');
+  });
+
   it('rechaza un rango donde la salida no es posterior a la entrada', () => {
     const fixture = createComponent();
     fillForm(fixture, {
       checkIn: '2027-02-05',
       checkOut: '2027-02-03',
-      guests: '2',
+      guests: 2,
     });
 
     submit(fixture);
@@ -118,7 +165,7 @@ describe('AvailabilitySearchComponent', () => {
     fillForm(fixture, {
       checkIn: '2027-02-01',
       checkOut: '2027-02-03',
-      guests: '3',
+      guests: 3,
     });
 
     submit(fixture);
@@ -151,7 +198,7 @@ describe('AvailabilitySearchComponent', () => {
     fillForm(fixture, {
       checkIn: '2027-02-01',
       checkOut: '2027-02-03',
-      guests: '2',
+      guests: 2,
     });
 
     submit(fixture);

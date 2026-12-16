@@ -12,30 +12,38 @@
   </div>
 
   <form
-    class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto] lg:items-end"
+    class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_10rem_auto] lg:items-start"
     [formGroup]="availabilityForm"
     (ngSubmit)="checkAvailability()"
     novalidate
   >
     <hlm-field>
       <label hlmFieldLabel for="public-availability-checkin">Entrada</label>
-      <input
-        hlmInput
-        id="public-availability-checkin"
-        type="date"
+      <hlm-date-picker
         formControlName="checkIn"
-      />
+        [minDate]="minCheckInDate"
+        [formatDate]="formatDate"
+        [autoCloseOnSelect]="true"
+      >
+        <hlm-date-picker-trigger buttonId="public-availability-checkin" class="w-full">
+          Selecciona la fecha
+        </hlm-date-picker-trigger>
+      </hlm-date-picker>
       <hlm-field-error validator="required">Selecciona la fecha de entrada.</hlm-field-error>
     </hlm-field>
 
     <hlm-field>
       <label hlmFieldLabel for="public-availability-checkout">Salida</label>
-      <input
-        hlmInput
-        id="public-availability-checkout"
-        type="date"
+      <hlm-date-picker
         formControlName="checkOut"
-      />
+        [minDate]="minCheckOutDate()"
+        [formatDate]="formatDate"
+        [autoCloseOnSelect]="true"
+      >
+        <hlm-date-picker-trigger buttonId="public-availability-checkout" class="w-full">
+          Selecciona la fecha
+        </hlm-date-picker-trigger>
+      </hlm-date-picker>
       <hlm-field-error validator="required">Selecciona la fecha de salida.</hlm-field-error>
     </hlm-field>
 
@@ -53,19 +61,23 @@
       <hlm-field-error validator="min">Debe ser al menos 1 huésped.</hlm-field-error>
     </hlm-field>
 
-    <button hlmBtn type="submit" [disabled]="loading()">
-      @if (loading()) {
-        <hlm-spinner aria-label="Consultando disponibilidad" />
-        Consultando…
-      } @else {
-        Consultar disponibilidad
-      }
-    </button>
+    <div class="flex flex-col gap-3">
+      <span class="invisible text-sm leading-none font-medium select-none" aria-hidden="true">
+        Consultar
+      </span>
+      <button hlmBtn type="submit" [disabled]="loading()">
+        @if (loading()) {
+          <hlm-spinner aria-label="Consultando disponibilidad" />
+          Consultando…
+        } @else {
+          Consultar disponibilidad
+        }
+      </button>
+    </div>
   </form>
 
   @if (
-    availabilityForm.hasError('dateRange') &&
-    (availabilityForm.dirty || availabilityForm.touched)
+    availabilityForm.hasError('dateRange') && (availabilityForm.dirty || availabilityForm.touched)
   ) {
     <p class="text-destructive mt-3 text-sm" role="alert">
       La fecha de salida debe ser posterior a la fecha de entrada.

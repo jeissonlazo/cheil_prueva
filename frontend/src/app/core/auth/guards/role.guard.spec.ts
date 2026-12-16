@@ -6,20 +6,24 @@ import {
   type ActivatedRouteSnapshot,
   type RouterStateSnapshot,
 } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthStore } from '../auth.store';
 import type { AuthenticatedUser, UserRole } from '../models/authenticated-user.model';
+import { AuthService } from '../services/auth.service';
 import { roleGuard } from './role.guard';
 
 const adminRoute = { data: { roles: ['ADMIN'] } } as unknown as ActivatedRouteSnapshot;
 const openRoute = { data: {} } as unknown as ActivatedRouteSnapshot;
 const state = { url: '/admin' } as RouterStateSnapshot;
 
-function createStoreMock(options: {
+interface StoreMockOptions {
   isAuthenticated?: boolean;
   isTokenExpired?: boolean;
   role?: UserRole;
-}) {
+}
+
+function createStoreMock(options: StoreMockOptions = {}) {
   const user = {
     id: 'user-id',
     email: 'user@nts.local',
@@ -39,51 +43,100 @@ function createStoreMock(options: {
   };
 }
 
+function createAuthServiceMock(refreshFails = false) {
+  return {
+    refresh: vi.fn(() =>
+      refreshFails
+        ? throwError(() => new Error('Sesión no válida o expirada'))
+        : of({ accessToken: 'new-token' }),
+    ),
+  };
+}
+
+function configure(options: StoreMockOptions = {}, refreshFails = false) {
+  const store = createStoreMock(options);
+  const authService = createAuthServiceMock(refreshFails);
+
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: AuthStore, useValue: store },
+      { provide: AuthService, useValue: authService },
+      provideRouter([]),
+    ],
+  });
+
+  return { store, authService };
+}
+
 describe('roleGuard', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('permite a un ADMIN acceder a una ruta con roles ADMIN', () => {
-    TestBed.configureTestingModule({
-      providers: [{ provide: AuthStore, useValue: createStoreMock({ role: 'ADMIN' }) }, provideRouter([])],
-    });
+  it('permite a un ADMIN con sesión válida acceder a una ruta con roles ADMIN', async () => {
+    const { authService } = configure({ role: 'ADMIN' });
 
-    const result = TestBed.runInInjectionContext(() => roleGuard(adminRoute, state));
+    const result = await TestBed.runInInjectionContext(() => roleGuard(adminRoute, state));
 
     expect(result).toBe(true);
+    expect(authService.refresh).not.toHaveBeenCalled();
   });
 
-  it('rechaza a un USER en una ruta administrativa y lo redirige al inicio', () => {
-    TestBed.configureTestingModule({
-      providers: [{ provide: AuthStore, useValue: createStoreMock({ role: 'USER' }) }, provideRouter([])],
-    });
+  it('rechaza a un USER con sesión válida en una ruta administrativa y lo redirige al inicio', async () => {
+    const { authService } = configure({ role: 'USER' });
     const router = TestBed.inject(Router);
 
-    const result = TestBed.runInInjectionContext(() => roleGuard(adminRoute, state));
+    const result = await TestBed.runInInjectionContext(() => roleGuard(adminRoute, state));
 
     expect(result).toBeInstanceOf(UrlTree);
     expect(router.serializeUrl(result as UrlTree)).toBe('/');
+    expect(authService.refresh).not.toHaveBeenCalled();
   });
 
-  it('redirige a /login si no hay sesión o el token expiró', () => {
-    const store = createStoreMock({ isAuthenticated: false });
-    TestBed.configureTestingModule({
-      providers: [{ provide: AuthStore, useValue: store }, provideRouter([])],
-    });
+  it('redirige a /login con returnUrl si no hay sesión ni refresh válido', async () => {
+    const { store, authService } = configure({ isAuthenticated: false }, true);
     const router = TestBed.inject(Router);
 
-    const result = TestBed.runInInjectionContext(() => roleGuard(adminRoute, state));
+    const result = await TestBed.runInInjectionContext(() => roleGuard(adminRoute, state));
 
     expect(result).toBeInstanceOf(UrlTree);
     expect(router.serializeUrl(result as UrlTree)).toBe('/login?returnUrl=%2Fadmin');
     expect(store.clear).toHaveBeenCalled();
+    expect(authService.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('permite el paso cuando la ruta no declara roles', () => {
-    TestBed.configureTestingModule({
-      providers: [{ provide: AuthStore, useValue: createStoreMock({ role: 'USER' }) }, provideRouter([])],
-    });
+  it('renueva la sesión con la cookie y permite a un ADMIN cuando el access token expiró', async () => {
+    const { authService } = configure({ isTokenExpired: true, role: 'ADMIN' });
 
-    const result = TestBed.runInInjectionContext(() => roleGuard(openRoute, state));
+    const result = await TestBed.runInInjectionContext(() => roleGuard(adminRoute, state));
+
+    expect(result).toBe(true);
+    expect(authService.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('renueva la sesión con la cookie y permite entrar con sesión no cargada en memoria', async () => {
+    const { authService } = configure({ isAuthenticated: false, role: 'ADMIN' }, false);
+
+    const result = await TestBed.runInInjectionContext(() => roleGuard(adminRoute, state));
+
+    expect(result).toBe(true);
+    expect(authService.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('redirige a /login cuando el token está expirado y el refresh falla', async () => {
+    const { store, authService } = configure({ isTokenExpired: true }, true);
+    const router = TestBed.inject(Router);
+
+    const result = await TestBed.runInInjectionContext(() => roleGuard(adminRoute, state));
+
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(router.serializeUrl(result as UrlTree)).toBe('/login?returnUrl=%2Fadmin');
+    expect(store.clear).toHaveBeenCalled();
+    expect(authService.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('permite el paso cuando la ruta no declara roles', async () => {
+    configure({ role: 'USER' });
+
+    const result = await TestBed.runInInjectionContext(() => roleGuard(openRoute, state));
 
     expect(result).toBe(true);
   });

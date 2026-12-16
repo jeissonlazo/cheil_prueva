@@ -70,7 +70,7 @@ For more information on using the Angular CLI, including detailed command refere
 - `AuthService`: login, register, refresh (una sola petición compartida entre llamadas concurrentes), `getCurrentUser`, `restoreSession` y logout.
 - `AuthStore`: estado con signals (`user`, `accessToken`, `isAuthenticated`, `isAdmin`) y persistencia.
 - `authInterceptor`: añade `Authorization: Bearer` a las peticiones a la API. Ante un `401` intenta `POST /auth/refresh` y reintenta la petición original una vez; si el refresh falla, limpia la sesión y redirige a `/login`.
-- `authGuard` y `roleGuard`: protegen rutas; `/admin` requiere `ADMIN` (`data.roles`). Si el access token falta o expiró, `authGuard` intenta renovarlo antes de redirigir al login.
+- `authGuard` y `roleGuard`: protegen rutas; `/admin` y `/admin/**` requieren `ADMIN` (`data.roles`). Ambos comparten `ensureSession()`, que reutiliza el access token vigente o lo renueva con la cookie de refresh antes de decidir; así no hay condiciones de carrera entre guards paralelos. Un `USER` autenticado que intenta entrar a `/admin` es redirigido al inicio público y un usuario sin sesión válida al login con `returnUrl`.
 - `provideAppInitializer` ejecuta `restoreSession()` antes de mostrar rutas: con access token vigente revalida `/auth/me`; si falta o expiró intenta renovarlo con la cookie de refresh.
 
 ### Persistencia de sesión
