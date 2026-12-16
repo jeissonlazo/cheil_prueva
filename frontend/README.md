@@ -119,14 +119,14 @@ For more information on using the Angular CLI, including detailed command refere
 - `PublicLayoutComponent` (`src/app/core/layout/public-layout.component.*`) es independiente del shell administrativo y monta las rutas de `src/app/features/public/public.routes.ts`. El panel sigue bajo `/admin` con `AppShellComponent` y `NavbarComponent`; las pantallas de autenticación siguen fuera de ambos layouts.
 - Rutas: `/` (`HomeComponent`), `/hotels` (`HotelCatalogComponent`) y `/hotels/:id` (`HotelDetailComponent`).
 - Portada: hero con `HotelSearchBarComponent` (pestañas por tipo de alojamiento, destino, fechas, adultos/niños/habitaciones y botón Buscar), hasta 6 alojamientos activos recientes y acceso al catálogo. El buscador navega a `/hotels` con los criterios en los query params.
-- Catálogo: reutiliza la barra de búsqueda y añade orden por nombre/ciudad (A–Z/Z–A) o más recientes, paginación de 9 por página y filtros sincronizados con la URL. Incluye estados loading, empty y error con reintento. Las peticiones siempre envían `status=ACTIVE`, incluso con sesión ADMIN.
+- Catálogo: reutiliza la barra de búsqueda y añade filtros por calificación mínima/máxima, orden por nombre, ciudad, calificación o más recientes, paginación de 9 por página y filtros sincronizados con la URL. Incluye estados loading, empty y error con reintento. Las peticiones siempre envían `status=ACTIVE`, incluso con sesión ADMIN.
 - `HotelCardComponent`: media con `primaryPhotoUrl` o placeholder “Foto del hotel”, badge del tipo de alojamiento, corazón de favorito local, nombre, ciudad/país, reseñas reales si existen o “Sin reseñas”, hasta 3 amenidades con icono y contador “+N más”, precio “Desde” con `priceFrom`/`currency`, y CTA “Ver hotel”. No muestra descripción ni promociones/cancelación gratuita porque no están modeladas. Al abrir la ficha desde el catálogo conserva las fechas y la ocupación para prellenar la consulta.
-- Ficha: `HotelGalleryComponent` (foto principal primero, miniaturas y placeholder si no hay fotos), `HotelInformationComponent`, `RoomTypeListComponent` (capacidad, camas y precio base) y `AvailabilitySearchComponent` (fechas, huéspedes, habitaciones, tabla informativa y aviso de que no constituye una reserva). Reutiliza `HotelsService`, `HotelPhotosService` y `RoomsService` sin servicios HTTP duplicados.
-- Contrato público de hoteles: la respuesta añade `propertyType`, `amenities`, `primaryPhotoUrl`, `rating` (nullable), `reviewCount`, `priceFrom` y `currency`. Los campos de calificación quedan preparados para el futuro módulo de reseñas; no hay filtros ni orden por calificación, precio ni reseñas todavía.
+- Ficha: `HotelGalleryComponent` (foto principal primero, miniaturas y placeholder si no hay fotos), `HotelInformationComponent`, `RoomTypeListComponent` (capacidad, camas y precio base), `AvailabilitySearchComponent` (fechas, huéspedes, habitaciones, tabla informativa y aviso de que no constituye una reserva) y `HotelReviewsComponent` (listado, calificación propia y edición/eliminación). Reutiliza `HotelsService`, `HotelPhotosService`, `RoomsService` y `HotelReviewsService` sin servicios HTTP duplicados.
+- Contrato público de hoteles: la respuesta añade `propertyType`, `amenities`, `primaryPhotoUrl`, `rating` (nullable), `reviewCount`, `priceFrom` y `currency`. La calificación se calcula desde reseñas reales; hay filtros y orden por calificación desde la Fase 6. No hay filtro por precio.
 - En Prisma, `Hotel` incorpora `ratingAvg` y `reviewCount` (migración `20261215190000_hotel_rating_review_count`), `propertyType` (`HotelPropertyType`, migración `20261215200000_hotel_property_type`) y `amenities` (`String[]`, migración `20261215210000_hotel_amenities`). La API mantiene la visibilidad administrativa de hoteles/tipos inactivos, pero la experiencia pública los oculta y la ficha valida que el hotel sea `ACTIVE`.
-- Pruebas: specs de `home`, `hotel-catalog`, `hotel-card`, `hotel-search-bar`, `guest-selector`, `hotel-catalog-filters.model`, `hotel-detail`, `hotel-gallery`, `availability-search` y `favorites.service`, además de `hotels.service`, `rooms.service` y `app.routes`.
+- Pruebas: specs de `home`, `hotel-catalog`, `hotel-card`, `hotel-search-bar`, `guest-selector`, `hotel-catalog-filters.model`, `hotel-detail`, `hotel-gallery`, `availability-search`, `hotel-reviews`, `hotel-rating`, `hotel-reviews.service` y `favorites.service`, además de `hotels.service`, `rooms.service` y `app.routes`.
 
-## Búsqueda y disponibilidad en catálogo (Fase 6)
+## Búsqueda y disponibilidad en catálogo (actualización)
 
 - `Hotel.propertyType` usa `HOTEL` / `APARTMENT` / `RESORT` / `HOSTEL`. El formulario admin permite elegir el tipo; la tabla administrativa lo muestra. El seed asigna tipos variados para que las pestañas de la portada tengan resultados.
 - La barra compartida es `HotelSearchBarComponent`: pestañas de tipo, `Destino` (coincide por ciudad o nombre de hotel), fechas con el `HlmDatePicker` de Spartan, selector `GuestSelectorComponent` (adultos, niños y habitaciones) y botón `Buscar`. En la portada las fechas por defecto son el próximo viernes y domingo, con 2 adultos y 1 habitación; en el catálogo las fechas son opcionales.
@@ -134,9 +134,9 @@ For more information on using the Angular CLI, including detailed command refere
 - Regla v1 de disponibilidad por habitación: `guestsPerRoom = ceil((adultos + niños) / habitaciones)`; se requiere un tipo activo con capacidad al menos `guestsPerRoom` y al menos `rooms` unidades disponibles del mismo tipo. No se combinan tipos de habitación distintos en una misma búsqueda. Se mantiene la compatibilidad de `GET /hotels/:id/availability` con `guests` y se añadió `rooms` (por defecto 1).
 - `GET /api/v1/hotels/cities` sigue alimentando las sugerencias de destino (nombres de ciudades; no incluye país). El campo Destino acepta texto libre con ciudad o nombre de hotel.
 - La ficha recibe `checkIn`, `checkOut`, `guests` y `rooms` en query params desde la tarjeta, prellena el formulario y ejecuta la consulta automáticamente.
-- No hay filtros por precio ni reseñas. El subtítulo de la portada se adaptó para no prometer comparación de precios u opiniones que aún no existen.
+- No hay filtro por precio. El subtítulo de la portada se adaptó para no prometer comparación de precios; las calificaciones reales y su filtrado se incorporan en la Fase 6.
 
-## Tarjeta de alojamiento (Fase 7)
+## Tarjeta de alojamiento (actualización)
 
 - La tarjeta se inspiró en la referencia de marketplaces: imagen o placeholder, badge superior izquierdo, corazón superior derecho, nombre, ubicación, reseñas, chips de amenidades, precio “Desde” y botón “Ver hotel”.
 - El badge superior izquierdo muestra el **tipo de alojamiento** real (Hotel, Apartamento, Resort o Hostal). No se muestran “Oferta -20%” ni “Cancelación gratis” porque no existen esos datos en el dominio; añadirlos requeriría un módulo de promociones/cancelaciones.
@@ -145,6 +145,21 @@ For more information on using the Angular CLI, including detailed command refere
 - `HotelsService` calcula `priceFrom` y `currency` en listado y detalle incluyendo el tipo activo más económico, sin consultas N+1. La respuesta de creación/actualización devuelve `priceFrom: null` hasta que existan tipos de habitación.
 - Los favoritos son locales al dispositivo (`FavoritesService`, clave `localStorage` `nts.favoriteHotels`). El corazón alterna el estado y persiste al recargar, pero no se sincroniza con una cuenta ni con otros dispositivos.
 - La ubicación visible es ciudad/país; todavía no existe un campo de barrio o zona. El seed conserva las fotos/descripciones existentes; la descripción ya no se muestra en la tarjeta, solo en la ficha.
+
+## Calificaciones y reseñas (Fase 6)
+
+- Prisma añade `HotelReview` (`id`, `hotelId`, `userId`, `rating` entero 1–5, `comment?`, timestamps) con unique `(hotelId, userId)`, CHECK de rating 1–5, FK a `Hotel` y `User` con borrado en cascada. `Hotel.ratingAvg` (Decimal 3,2 nullable) y `reviewCount` son los agregados mantenidos por la aplicación.
+- Endpoints bajo `/api/v1/hotels/:hotelId/reviews`:
+  - `POST` autenticado (cualquier rol autenticado): crea o reemplaza la reseña del usuario del JWT. No acepta `userId` en el body. Hotel inexistente/inactivo → 404. Devuelve `{ id, hotelId, rating, comment, createdAt, hotelRating: { ratingAvg, reviewCount } }`.
+  - `GET` público: paginado (`page`, `limit` máximo 50), `sortBy=createdAt|rating`, `sortOrder=asc|desc`; items con autor `{ firstName, lastName }`, sin email ni identificadores internos.
+  - `GET /me` autenticado: devuelve la reseña propia o una respuesta vacía si aún no existe (el servicio frontend la normaliza a `null`).
+  - `DELETE /me` autenticado: elimina solo la reseña propia; 204; recalcula agregados; si era la última deja `ratingAvg=null` y `reviewCount=0`.
+- `POST` y `DELETE` bloquean la fila del hotel con `SELECT ... FOR UPDATE` dentro de una transacción Prisma, hacen el upsert/delete y recalculan `ratingAvg`/`reviewCount` en la misma transacción. Eso serializa escrituras concurrentes del mismo hotel.
+- `GET /api/v1/hotels` añade `minRating` y `maxRating` (1–5, admite decimales), `minRating <= maxRating` (si no, 400), y `sortBy=rating` con `NULLS LAST` en ambos sentidos. Los hoteles sin reseñas quedan excluidos al usar filtros de calificación.
+- Ningún DTO de hoteles acepta `ratingAvg`/`reviewCount`; con `forbidNonWhitelisted` esos campos se rechazan con 400.
+- UI: `HotelRatingComponent` compartido en tarjeta, ficha y reseñas; `HotelReviewsComponent` en la ficha permite a usuarios autenticados publicar, editar y eliminar su calificación con confirmación, y a anónimos ver el listado y un enlace de login con `returnUrl`. El listado se puede ordenar y paginar. El catálogo añade selects de calificación mínima/máxima y opciones de orden por calificación, sincronizados con la URL.
+- Seed: 10 reseñas demo creadas con las cuentas `admin@nts.local` y `user@nts.local`; los promedios se recalculan al final del seed. Las tarjetas de hoteles sin reseñas siguen mostrando “Sin reseñas”.
+- No hay moderación de reseñas: todas las reseñas cuentan. Los administradores no pueden editar/eliminar reseñas de otros usuarios; solo gestionan la propia. La política de borrado de usuario es en cascada; no hay endpoint de baja de usuario y, si se añade, deberá recalcular los agregados de los hoteles afectados. El seed y las pruebas cubren upsert único, concurrencia, cascada de hotel, filtros, orden y DTOs.
 
 ## Recuperación de contraseña
 

@@ -102,6 +102,17 @@ describe('HotelsService', () => {
     request.flush(paginated);
   });
 
+  it('envía el rango de calificación al listado', () => {
+    service.list({ minRating: 4.5, maxRating: 5, sortBy: 'rating', sortOrder: 'desc' }).subscribe();
+
+    const request = httpMock.expectOne((req) => req.url === `${environment.apiUrl}/hotels`);
+    expect(request.request.params.get('minRating')).toBe('4.5');
+    expect(request.request.params.get('maxRating')).toBe('5');
+    expect(request.request.params.get('sortBy')).toBe('rating');
+    expect(request.request.params.get('sortOrder')).toBe('desc');
+    request.flush(paginated);
+  });
+
   it('envía ciudad y ordenamiento al listado', () => {
     service
       .list({ city: '  Bogotá ', sortBy: 'city', sortOrder: 'desc' })

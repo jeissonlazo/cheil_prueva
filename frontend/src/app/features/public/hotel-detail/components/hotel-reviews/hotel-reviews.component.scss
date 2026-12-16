@@ -1,0 +1,55 @@
+.hotel-reviews {
+  &__stars {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.125rem;
+  }
+
+  &__star {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border: 0;
+    border-radius: 9999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      transform 150ms ease;
+
+    &:hover {
+      background-color: var(--muted);
+      color: var(--foreground);
+      transform: scale(1.04);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+
+    &--active {
+      color: var(--amber-500, #f59e0b);
+
+      ng-icon {
+        fill: currentColor;
+      }
+    }
+  }
+
+  &__item {
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    padding: 1rem;
+  }
+
+  &__list-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
+  }
+}

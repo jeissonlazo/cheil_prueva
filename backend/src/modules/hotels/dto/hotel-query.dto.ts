@@ -3,6 +3,7 @@ import {
   IsEnum,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   Matches,
@@ -20,7 +21,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
-export type HotelSortField = 'name' | 'city' | 'createdAt';
+export type HotelSortField = 'name' | 'city' | 'createdAt' | 'rating';
 export type HotelSortOrder = 'asc' | 'desc';
 
 export class HotelQueryDto {
@@ -84,10 +85,26 @@ export class HotelQueryDto {
   @Max(50, { message: 'rooms no puede superar 50' })
   rooms?: number;
 
+  /** Calificación mínima (inclusive), entre 1 y 5. Excluye hoteles sin reseñas. */
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({}, { message: 'minRating debe ser numérico' })
+  @Min(1, { message: 'minRating debe ser mayor o igual a 1' })
+  @Max(5, { message: 'minRating no puede superar 5' })
+  minRating?: number;
+
+  /** Calificación máxima (inclusive), entre 1 y 5. Excluye hoteles sin reseñas. */
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({}, { message: 'maxRating debe ser numérico' })
+  @Min(1, { message: 'maxRating debe ser mayor o igual a 1' })
+  @Max(5, { message: 'maxRating no puede superar 5' })
+  maxRating?: number;
+
   /** Campo de ordenamiento. Por defecto: name. */
   @IsOptional()
-  @IsIn(['name', 'city', 'createdAt'], {
-    message: 'sortBy debe ser name, city o createdAt',
+  @IsIn(['name', 'city', 'createdAt', 'rating'], {
+    message: 'sortBy debe ser name, city, createdAt o rating',
   })
   sortBy?: HotelSortField;
 

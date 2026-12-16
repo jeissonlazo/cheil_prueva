@@ -11,7 +11,6 @@ import {
   lucidePawPrint,
   lucideSnowflake,
   lucideSparkles,
-  lucideStar,
   lucideUtensils,
   lucideWaves,
   lucideWifi,
@@ -19,6 +18,7 @@ import {
 } from '@ng-icons/lucide';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { FavoritesService } from '../../../../../core/favorites/favorites.service';
+import { HotelRatingComponent } from '../../../../hotels/components/hotel-rating/hotel-rating.component';
 import {
   HOTEL_PROPERTY_TYPE_OPTIONS,
   type Hotel,
@@ -48,7 +48,7 @@ const AMENITY_ICONS: Record<string, string> = {
 
 @Component({
   selector: 'app-hotel-card',
-  imports: [RouterLink, HlmButtonImports, NgIcon],
+  imports: [RouterLink, HlmButtonImports, NgIcon, HotelRatingComponent],
   providers: [
     provideIcons({
       lucideCar,
@@ -60,7 +60,6 @@ const AMENITY_ICONS: Record<string, string> = {
       lucidePawPrint,
       lucideSnowflake,
       lucideSparkles,
-      lucideStar,
       lucideUtensils,
       lucideWaves,
       lucideWifi,
@@ -95,31 +94,6 @@ export class HotelCardComponent {
       HOTEL_PROPERTY_TYPE_OPTIONS.find((option) => option.value === this.hotel().propertyType)
         ?.label ?? this.hotel().propertyType,
   );
-
-  protected readonly ratingLabel = computed(() => {
-    const rating = this.hotel().rating;
-    if (rating === null) {
-      return null;
-    }
-    if (rating >= 4.5) {
-      return 'Excepcional';
-    }
-    if (rating >= 4) {
-      return 'Muy bueno';
-    }
-    if (rating >= 3.5) {
-      return 'Bueno';
-    }
-    if (rating >= 3) {
-      return 'Aceptable';
-    }
-    return 'Regular';
-  });
-
-  protected readonly reviewLabel = computed(() => {
-    const count = this.hotel().reviewCount;
-    return count === 1 ? '1 reseña' : `${count} reseñas`;
-  });
 
   protected readonly favorite = computed(() =>
     this.favoritesService.favorites().has(this.hotel().id),

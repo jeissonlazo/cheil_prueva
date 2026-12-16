@@ -50,6 +50,12 @@ export class HotelsService {
     if (filter.rooms !== undefined) {
       params = params.set('rooms', filter.rooms);
     }
+    if (filter.minRating !== undefined) {
+      params = params.set('minRating', filter.minRating);
+    }
+    if (filter.maxRating !== undefined) {
+      params = params.set('maxRating', filter.maxRating);
+    }
     if (filter.sortBy) {
       params = params.set('sortBy', filter.sortBy);
     }

@@ -42,20 +42,10 @@
       <span>{{ hotel().city }}, {{ hotel().country }}</span>
     </p>
 
-    @if (hotel().rating !== null) {
-      <div class="flex flex-wrap items-center gap-2 text-sm">
-        <span
-          class="bg-muted inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold"
-        >
-          <ng-icon name="lucideStar" class="size-3 fill-current" aria-hidden="true" />
-          {{ hotel().rating }}
-        </span>
-        <span class="font-medium">{{ ratingLabel() }}</span>
-        <span class="text-muted-foreground">· {{ reviewLabel() }}</span>
-      </div>
-    } @else {
-      <p class="text-muted-foreground text-sm">Sin reseñas</p>
-    }
+    <app-hotel-rating
+      [rating]="hotel().rating"
+      [reviewCount]="hotel().reviewCount"
+    />
 
     @if (hotel().amenities.length > 0) {
       <div class="hotel-card__amenities" aria-label="Amenidades del hotel">

@@ -2,12 +2,10 @@
   <div class="space-y-3">
     <div class="flex flex-wrap items-center gap-2">
       <span hlmBadge variant="secondary">{{ hotel().city }}, {{ hotel().country }}</span>
-      @if (hotel().rating !== null) {
-        <span hlmBadge variant="outline">
-          {{ hotel().rating }} / 5 · {{ hotel().reviewCount }}
-          {{ hotel().reviewCount === 1 ? 'reseña' : 'reseñas' }}
-        </span>
-      }
+      <app-hotel-rating
+        [rating]="hotel().rating"
+        [reviewCount]="hotel().reviewCount"
+      />
     </div>
 
     <h1 id="hotel-title" class="text-3xl font-semibold tracking-tight sm:text-4xl">

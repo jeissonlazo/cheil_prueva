@@ -51,6 +51,7 @@
         [hotelId]="currentHotel.id"
         [initialQuery]="initialAvailabilityQuery()"
       />
+      <app-hotel-reviews [hotel]="currentHotel" (reviewChanged)="refreshHotel()" />
     </div>
   }
 </div>

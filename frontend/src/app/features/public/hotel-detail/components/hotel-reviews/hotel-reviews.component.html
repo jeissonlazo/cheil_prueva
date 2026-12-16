@@ -1,0 +1,269 @@
+<section
+  class="hotel-reviews rounded-2xl border bg-background p-5 shadow-sm sm:p-6"
+  aria-labelledby="hotel-reviews-title"
+>
+  <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="space-y-2">
+      <h2 id="hotel-reviews-title" class="text-2xl font-semibold tracking-tight">
+        Calificaciones y reseñas
+      </h2>
+      <app-hotel-rating
+        [rating]="hotel().rating"
+        [reviewCount]="hotel().reviewCount"
+      />
+    </div>
+
+    <hlm-field class="w-full sm:w-56">
+      <label hlmFieldLabel for="hotel-reviews-sort">Ordenar reseñas</label>
+      <hlm-native-select
+        selectId="hotel-reviews-sort"
+        [value]="reviewSort()"
+        (valueChange)="onSortChange($event)"
+      >
+        @for (option of sortOptions; track option.value) {
+          <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
+        }
+      </hlm-native-select>
+    </hlm-field>
+  </div>
+
+  @if (authenticated()) {
+    <div class="mt-6 rounded-xl border bg-muted/30 p-4">
+      <h3 class="text-lg font-semibold tracking-tight">
+        @if (hasReview()) {
+          Tu calificación
+        } @else {
+          Califica este hotel
+        }
+      </h3>
+      <p class="text-muted-foreground mt-1 text-sm">
+        @if (hasReview()) {
+          Puedes actualizar o eliminar tu calificación cuando quieras.
+        } @else {
+          Comparte tu puntuación y, si quieres, un comentario sobre tu experiencia.
+        }
+      </p>
+
+      <form class="mt-4 space-y-4" [formGroup]="reviewForm" (ngSubmit)="onSubmit()" novalidate>
+        <div class="space-y-2">
+          <span class="text-sm font-medium">Puntuación</span>
+          <div class="hotel-reviews__stars" role="group" aria-label="Puntuación del hotel">
+            @for (star of stars; track star) {
+              <button
+                type="button"
+                class="hotel-reviews__star"
+                [class.hotel-reviews__star--active]="(selectedRating() ?? 0) >= star"
+                [attr.aria-label]="'Calificar con ' + star + (star === 1 ? ' estrella' : ' estrellas')"
+                [attr.aria-pressed]="selectedRating() === star"
+                (click)="selectRating(star)"
+              >
+                <ng-icon name="lucideStar" class="size-6" aria-hidden="true" />
+              </button>
+            }
+            <span class="text-muted-foreground ml-1 text-sm">
+              {{ selectedRating() ? selectedRating() + ' / 5' : 'Sin puntuación' }}
+            </span>
+          </div>
+          @if (
+            reviewForm.controls.rating.touched && reviewForm.controls.rating.invalid
+          ) {
+            <p class="text-destructive text-sm">
+              Selecciona una puntuación de 1 a 5.
+            </p>
+          }
+        </div>
+
+        <hlm-field>
+          <label hlmFieldLabel for="hotel-review-comment">Comentario (opcional)</label>
+          <textarea
+            hlmTextarea
+            id="hotel-review-comment"
+            name="comment"
+            formControlName="comment"
+            rows="3"
+            maxlength="2000"
+            placeholder="Cuéntanos tu experiencia en este hotel"
+          ></textarea>
+          <hlm-field-error validator="maxlength">
+            El comentario no puede superar 2000 caracteres.
+          </hlm-field-error>
+        </hlm-field>
+
+        @if (formError()) {
+          <div hlmAlert variant="destructive">
+            <p hlmAlertDescription>{{ formError() }}</p>
+          </div>
+        }
+        @if (formSuccess()) {
+          <p role="status" class="text-sm font-medium text-emerald-700">
+            {{ formSuccess() }}
+          </p>
+        }
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button hlmBtn type="submit" [disabled]="saving() || deleting()">
+            @if (saving()) {
+              <hlm-spinner aria-label="Guardando calificación" />
+              Guardando...
+            } @else if (hasReview()) {
+              Actualizar calificación
+            } @else {
+              Publicar calificación
+            }
+          </button>
+
+          @if (hasReview()) {
+            @if (confirmingDelete()) {
+              <span class="text-muted-foreground text-sm">
+                ¿Eliminar tu calificación?
+              </span>
+              <button
+                hlmBtn
+                type="button"
+                variant="destructive"
+                size="sm"
+                [disabled]="deleting()"
+                (click)="deleteReview()"
+              >
+                Sí, eliminar
+              </button>
+              <button
+                hlmBtn
+                type="button"
+                variant="ghost"
+                size="sm"
+                [disabled]="deleting()"
+                (click)="cancelDelete()"
+              >
+                Cancelar
+              </button>
+            } @else {
+              <button
+                hlmBtn
+                type="button"
+                variant="outline"
+                [disabled]="saving() || deleting()"
+                (click)="requestDelete()"
+              >
+                Eliminar calificación
+              </button>
+            }
+          }
+        </div>
+      </form>
+    </div>
+  } @else {
+    <div class="mt-6 rounded-xl border bg-muted/30 p-4">
+      <p class="font-medium">¿Ya te hospedaste aquí?</p>
+      <p class="text-muted-foreground mt-1 text-sm">
+        Inicia sesión para calificar este hotel.
+      </p>
+      <a
+        hlmBtn
+        size="sm"
+        class="mt-3"
+        routerLink="/login"
+        [queryParams]="{ returnUrl: loginReturnUrl }"
+      >
+        Iniciar sesión
+      </a>
+    </div>
+  }
+
+  <div class="mt-8">
+    <h3 class="text-lg font-semibold tracking-tight">Reseñas de huéspedes</h3>
+
+    @if (loading()) {
+      <div class="text-muted-foreground mt-4 flex items-center gap-2 text-sm" role="status">
+        <hlm-spinner aria-label="Cargando reseñas" />
+        Cargando reseñas…
+      </div>
+    } @else if (errorMessage()) {
+      <div hlmAlert variant="destructive" class="mt-4">
+        <p hlmAlertDescription>{{ errorMessage() }}</p>
+        <div class="mt-3">
+          <button hlmBtn type="button" variant="outline" size="sm" (click)="loadReviews()">
+            Reintentar
+          </button>
+        </div>
+      </div>
+    } @else if (reviews().length === 0) {
+      <p class="text-muted-foreground mt-4 text-sm">
+        Este hotel todavía no tiene reseñas. Sé el primero en compartir tu experiencia.
+      </p>
+    } @else {
+      <ul class="mt-4 space-y-4">
+        @for (review of reviews(); track review.id) {
+          <li class="hotel-reviews__item">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p class="font-medium">
+                  {{ review.user.firstName }} {{ review.user.lastName }}
+                </p>
+                <time class="text-muted-foreground text-xs" [attr.datetime]="review.createdAt">
+                  {{ formatReviewDate(review.createdAt) }}
+                </time>
+              </div>
+              <div class="flex items-center gap-2">
+                <span
+                  class="hotel-reviews__list-stars"
+                  [attr.aria-label]="review.rating + ' de 5 estrellas'"
+                >
+                  @for (star of stars; track star) {
+                    <ng-icon
+                      name="lucideStar"
+                      class="size-3.5"
+                      [class.fill-current]="star <= review.rating"
+                      [class.text-amber-500]="star <= review.rating"
+                      [class.text-muted-foreground]="star > review.rating"
+                      aria-hidden="true"
+                    />
+                  }
+                </span>
+                <span class="text-sm font-semibold">{{ review.rating }}</span>
+              </div>
+            </div>
+
+            @if (review.comment) {
+              <p class="text-muted-foreground mt-3 text-sm whitespace-pre-line">
+                {{ review.comment }}
+              </p>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (totalPages() > 1) {
+        <nav
+          class="mt-5 flex flex-wrap items-center justify-center gap-3"
+          aria-label="Paginación de reseñas"
+        >
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            [disabled]="page() <= 1 || loading()"
+            (click)="onPageChange(page() - 1)"
+          >
+            Anterior
+          </button>
+          <span class="text-muted-foreground text-sm">
+            Página {{ page() }} de {{ totalPages() }} · {{ totalItems() }}
+            {{ totalItems() === 1 ? 'reseña' : 'reseñas' }}
+          </span>
+          <button
+            hlmBtn
+            type="button"
+            variant="outline"
+            size="sm"
+            [disabled]="page() >= totalPages() || loading()"
+            (click)="onPageChange(page() + 1)"
+          >
+            Siguiente
+          </button>
+        </nav>
+      }
+    }
+  </div>
+</section>

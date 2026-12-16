@@ -200,6 +200,124 @@ const DEMO_HOTELS: SeedHotel[] = [
   },
 ];
 
+type SeedReviewer = 'admin' | 'user';
+
+interface SeedReview {
+  hotelId: string;
+  reviewer: SeedReviewer;
+  rating: number;
+  comment: string;
+}
+
+const DEMO_REVIEWS: SeedReview[] = [
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000001',
+    reviewer: 'admin',
+    rating: 4,
+    comment: 'Buena ubicación y atención correcta.',
+  },
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000001',
+    reviewer: 'user',
+    rating: 3,
+    comment: 'Cumple, aunque puede mejorar.',
+  },
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000002',
+    reviewer: 'admin',
+    rating: 5,
+    comment: 'Excelente vista y restaurante.',
+  },
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000002',
+    reviewer: 'user',
+    rating: 4,
+    comment: 'Muy buena ubicación frente al mar.',
+  },
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000003',
+    reviewer: 'user',
+    rating: 5,
+    comment: 'Suites amplias y limpias. Volvería sin dudarlo.',
+  },
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000005',
+    reviewer: 'admin',
+    rating: 4,
+    comment: 'Entorno tranquilo para desconectar.',
+  },
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000005',
+    reviewer: 'user',
+    rating: 4,
+    comment: 'Muy buena relación calidad-precio.',
+  },
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000008',
+    reviewer: 'admin',
+    rating: 5,
+    comment: 'La playa es espectacular.',
+  },
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000008',
+    reviewer: 'user',
+    rating: 5,
+    comment: 'Servicio excelente y desayuno variado.',
+  },
+  {
+    hotelId: 'a2b8d1d0-0000-4000-8000-000000000012',
+    reviewer: 'user',
+    rating: 4,
+    comment: 'Ideal para una escapada de fin de semana.',
+  },
+];
+
+async function upsertReviews(adminEmail: string, userEmail: string | undefined): Promise<void> {
+  const admin = await prisma.user.findUnique({
+    where: { email: adminEmail.trim().toLowerCase() },
+    select: { id: true },
+  });
+  const user = userEmail
+    ? await prisma.user.findUnique({
+        where: { email: userEmail.trim().toLowerCase() },
+        select: { id: true },
+      })
+    : null;
+
+  for (const review of DEMO_REVIEWS) {
+    const userId = review.reviewer === 'admin' ? admin?.id : user?.id;
+    if (!userId) {
+      continue;
+    }
+
+    await prisma.hotelReview.upsert({
+      where: { hotelId_userId: { hotelId: review.hotelId, userId } },
+      update: { rating: review.rating, comment: review.comment },
+      create: {
+        hotelId: review.hotelId,
+        userId,
+        rating: review.rating,
+        comment: review.comment,
+      },
+    });
+  }
+
+  for (const hotel of DEMO_HOTELS) {
+    const aggregate = await prisma.hotelReview.aggregate({
+      where: { hotelId: hotel.id },
+      _avg: { rating: true },
+      _count: { _all: true },
+    });
+    await prisma.hotel.update({
+      where: { id: hotel.id },
+      data: {
+        ratingAvg: aggregate._avg.rating,
+        reviewCount: aggregate._count._all,
+      },
+    });
+  }
+}
+
 async function upsertHotel(hotel: SeedHotel): Promise<void> {
   await prisma.hotel.upsert({
     where: { id: hotel.id },
@@ -356,10 +474,12 @@ async function main(): Promise<void> {
     await upsertHotel(hotel);
     await upsertRooms(hotel);
   }
+  await upsertReviews(adminEmail, userEmail);
   console.log(`[seed] Hoteles demo listos: ${DEMO_HOTELS.length}`);
   console.log(
     `[seed] Tipos de habitación: ${await prisma.roomType.count()}, unidades: ${await prisma.roomUnit.count()}`,
   );
+  console.log(`[seed] Reseñas demo listas: ${await prisma.hotelReview.count()}`);
 }
 
 main()

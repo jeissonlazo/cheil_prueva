@@ -106,6 +106,108 @@ describe('HotelCatalogComponent', () => {
     expect(element.textContent).toContain('2 adultos · 1 niño · 2 habitaciones');
   });
 
+  it('carga y sincroniza el rango de calificación y el orden por rating desde la URL', async () => {
+    const harness = await navigate(
+      '/hotels?minRating=4&maxRating=5&sort=rating_desc',
+    );
+    const element = harness.routeNativeElement as HTMLElement;
+
+    expect(hotelsService.list).toHaveBeenCalledWith({
+      destination: undefined,
+      propertyType: 'HOTEL',
+      minRating: 4,
+      maxRating: 5,
+      sortBy: 'rating',
+      sortOrder: 'desc',
+      status: 'ACTIVE',
+      page: 1,
+      limit: 9,
+    });
+    expect(
+      (element.querySelector('#catalog-min-rating') as HTMLSelectElement).value,
+    ).toBe('4');
+    expect(
+      (element.querySelector('#catalog-max-rating') as HTMLSelectElement).value,
+    ).toBe('5');
+    expect(
+      (element.querySelector('#catalog-sort') as HTMLSelectElement).value,
+    ).toBe('rating_desc');
+  });
+
+  it('actualiza la API y la URL al cambiar los límites de calificación', async () => {
+    const harness = await navigate(
+      '/hotels?minRating=4&maxRating=5&sort=rating_desc',
+    );
+    const element = harness.routeNativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const maxRating = element.querySelector(
+      '#catalog-max-rating',
+    ) as HTMLSelectElement;
+    maxRating.value = '3';
+    maxRating.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+
+    expect(hotelsService.list).toHaveBeenLastCalledWith({
+      destination: undefined,
+      propertyType: 'HOTEL',
+      maxRating: 3,
+      sortBy: 'rating',
+      sortOrder: 'desc',
+      status: 'ACTIVE',
+      page: 1,
+      limit: 9,
+    });
+    expect(
+      (element.querySelector('#catalog-min-rating') as HTMLSelectElement).value,
+    ).toBe('');
+    expect(
+      (element.querySelector('#catalog-max-rating') as HTMLSelectElement).value,
+    ).toBe('3');
+    expect(navigateSpy.mock.calls.at(-1)?.[1]).toMatchObject({
+      queryParams: {
+        propertyType: 'HOTEL',
+        adults: '2',
+        children: '0',
+        rooms: '1',
+        sort: 'rating_desc',
+        maxRating: '3',
+      },
+    });
+  });
+
+  it('cambia el orden a ascendente por calificación', async () => {
+    const harness = await navigate('/hotels');
+    const element = harness.routeNativeElement as HTMLElement;
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const sort = element.querySelector('#catalog-sort') as HTMLSelectElement;
+    sort.value = 'rating_asc';
+    sort.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+
+    expect(hotelsService.list).toHaveBeenLastCalledWith({
+      destination: undefined,
+      propertyType: 'HOTEL',
+      sortBy: 'rating',
+      sortOrder: 'asc',
+      status: 'ACTIVE',
+      page: 1,
+      limit: 9,
+    });
+    expect(navigateSpy.mock.calls.at(-1)?.[1]).toMatchObject({
+      queryParams: {
+        propertyType: 'HOTEL',
+        adults: '2',
+        children: '0',
+        rooms: '1',
+        sort: 'rating_asc',
+      },
+    });
+  });
+
   it('envía una nueva búsqueda y actualiza la URL', async () => {
     const harness = await navigate(
       '/hotels?destination=Cartagena&propertyType=HOTEL&checkIn=2099-01-10&checkOut=2099-01-12&adults=2&children=0&rooms=1',

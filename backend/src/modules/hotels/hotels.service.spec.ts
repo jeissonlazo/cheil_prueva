@@ -341,6 +341,48 @@ describe('HotelsService', () => {
       expect(prisma.hotel.findMany).not.toHaveBeenCalled();
     });
 
+    it('filtra por rango de calificación y ordena por rating con nulls last', async () => {
+      await service.findAll(
+        {
+          minRating: 3.5,
+          maxRating: 5,
+          sortBy: 'rating',
+          sortOrder: 'desc',
+        },
+        false,
+      );
+
+      expect(prisma.hotel.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            ratingAvg: { gte: 3.5, lte: 5 },
+            status: HotelStatus.ACTIVE,
+          }),
+          orderBy: [
+            { ratingAvg: { sort: 'desc', nulls: 'last' } },
+            { id: 'asc' },
+          ],
+        }),
+      );
+    });
+
+    it('permite filtrar solo por calificación mínima', async () => {
+      await service.findAll({ minRating: 4 }, false);
+
+      expect(prisma.hotel.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ ratingAvg: { gte: 4 } }),
+        }),
+      );
+    });
+
+    it('rechaza minRating mayor que maxRating', async () => {
+      await expect(
+        service.findAll({ minRating: 4.5, maxRating: 4 }, false),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.hotel.findMany).not.toHaveBeenCalled();
+    });
+
     it('incluye la portada y mapea calificación y número de reseñas', async () => {
       prisma.hotel.findMany.mockResolvedValue([
         makeHotel({

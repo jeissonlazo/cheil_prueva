@@ -23,18 +23,46 @@
       }
     </p>
 
-    <hlm-field class="w-full sm:w-56">
-      <label hlmFieldLabel for="catalog-sort">Ordenar por</label>
-      <hlm-native-select
-        selectId="catalog-sort"
-        [value]="filters().sort"
-        (valueChange)="onSortChange($event)"
-      >
-        @for (option of sortOptions; track option.value) {
-          <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
-        }
-      </hlm-native-select>
-    </hlm-field>
+    <div class="flex w-full flex-wrap items-end gap-3 sm:w-auto sm:justify-end">
+      <hlm-field class="w-[calc(50%-0.375rem)] min-w-32 sm:w-36">
+        <label hlmFieldLabel for="catalog-min-rating">Calificación mín.</label>
+        <hlm-native-select
+          selectId="catalog-min-rating"
+          [value]="toRatingSelectValue(filters().minRating)"
+          (valueChange)="onMinRatingChange($event)"
+        >
+          @for (option of ratingFilterOptions; track option.value) {
+            <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
+          }
+        </hlm-native-select>
+      </hlm-field>
+
+      <hlm-field class="w-[calc(50%-0.375rem)] min-w-32 sm:w-36">
+        <label hlmFieldLabel for="catalog-max-rating">Calificación máx.</label>
+        <hlm-native-select
+          selectId="catalog-max-rating"
+          [value]="toRatingSelectValue(filters().maxRating)"
+          (valueChange)="onMaxRatingChange($event)"
+        >
+          @for (option of ratingFilterOptions; track option.value) {
+            <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
+          }
+        </hlm-native-select>
+      </hlm-field>
+
+      <hlm-field class="w-full min-w-44 sm:w-56">
+        <label hlmFieldLabel for="catalog-sort">Ordenar por</label>
+        <hlm-native-select
+          selectId="catalog-sort"
+          [value]="filters().sort"
+          (valueChange)="onSortChange($event)"
+        >
+          @for (option of sortOptions; track option.value) {
+            <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
+          }
+        </hlm-native-select>
+      </hlm-field>
+    </div>
   </div>
 
   @if (errorMessage()) {
@@ -66,8 +94,8 @@
       <hlm-empty-header>
         <h2 hlmEmptyTitle>Sin resultados</h2>
         <p hlmEmptyDescription>
-          No se encontraron alojamientos con los filtros actuales. Prueba con otro destino, fechas
-          o tipo de alojamiento.
+          No se encontraron alojamientos con los filtros actuales. Prueba con otro destino, fechas,
+          tipo de alojamiento o calificación.
         </p>
       </hlm-empty-header>
     </hlm-empty>

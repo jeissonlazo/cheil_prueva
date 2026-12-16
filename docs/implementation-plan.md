@@ -20,7 +20,7 @@ Los tres documentos complementarios amplían el alcance y proponen el stack **An
 | Tema | Decisión |
 | --- | --- |
 | Stack backend | **NestJS + TypeScript + PostgreSQL + Prisma** (sustituye .NET Core). |
-| Alcance funcional | **Ampliado sin reservas**: hoteles, fotos por URL, tipos de habitación, unidades físicas, disponibilidad por fechas, calificación calculada; sin creación de reseñas ni reservas. |
+| Alcance funcional | **Ampliado sin reservas**: hoteles, fotos, tipos de habitación, unidades físicas, disponibilidad por fechas, reseñas individuales y calificación calculada. |
 | Entregable de este plan | `docs/implementation-plan.md`. |
 
 > ⚠️ **Riesgo crítico:** el PDF original exige .NET Core y el proyecto usará NestJS. Según la advertencia del documento de reglas (§12), se debe **confirmar con el evaluador** que la sustitución es aceptable. Si .NET fuera obligatorio, el contrato OpenAPI, las reglas de negocio y el diseño de datos de este plan siguen siendo reutilizables; solo cambia la implementación del backend.
@@ -32,7 +32,7 @@ Los tres documentos complementarios amplían el alcance y proponen el stack **An
 - **Autenticación administrativa:** login con email/contraseña, JWT de acceso corto, rol `ADMIN`; usuario seed sin rol admin para validar `403`. Sin registro público de administradores.
 - **CRUD de hoteles (admin):** crear, listar (incluye inactivos), ver detalle, editar parcialmente, activar/desactivar y eliminar físicamente.
 - **Fotografías por URL:** alta, edición y baja; máximo una principal por hotel; validación de esquema `http/https`.
-- **Calificación:** calculada como promedio de reseñas `APPROVED` no eliminadas; **no editable** por el administrador; sin reseñas → `rating: null`, `reviewCount: 0`. Se crea el modelo y el cálculo; la **creación/moderación de reseñas queda fuera de la API** (el seed genera reseñas para datos de prueba).
+- **Calificación:** promedio de todas las reseñas individuales registradas; **no editable** directamente por el administrador; sin reseñas → `rating: null`, `reviewCount: 0`. Los usuarios autenticados pueden crear/actualizar/eliminar su propia reseña; no hay moderación de reseñas en v1.
 - **Catálogo público (solo hoteles `ACTIVE`):** búsqueda parcial por nombre (insensible a mayúsculas), rango de calificación, orden por nombre/calificación, paginación y orden estable; todo en backend/PostgreSQL.
 - **Habitaciones:** CRUD administrativo de tipos de habitación (`RoomType`) y unidades físicas (`RoomUnit`); número de habitación único dentro del hotel; unidades fuera de servicio no disponibles.
 - **Disponibilidad por fechas:** `GET` público y administrativo con `checkIn`/`checkOut` (`YYYY-MM-DD`, intervalo semiabierto `[checkIn, checkOut)`), `guests`, capacidad y unidades activas; **solo lectura e informativa** (sin reservas, no garantiza inventario hasta una futura confirmación).
@@ -43,7 +43,7 @@ Los tres documentos complementarios amplían el alcance y proponen el stack **An
 ### 3.2 Excluido (fuera de alcance v1)
 
 - Reservas, confirmación, cancelación, retenciones, pagos, tarifas por temporada, políticas de cancelación, check-in/out operativo.
-- Creación, moderación o consulta pública de reseñas vía API.
+- Moderación de reseñas y edición/eliminación de reseñas ajenas por parte de ADMIN.
 - Carga binaria/almacenamiento de imágenes (solo URLs externas).
 - Refresh tokens y logout con revocación (v1 solo access token; se podrá añadir después).
 - Gestión de cuentas de usuario / registro público.
@@ -62,7 +62,7 @@ Los documentos no siempre coinciden; la implementación usará las siguientes co
 | Límite de página | Máximo **50** (documento de reglas). |
 | Ordenamiento | `sortBy` ∈ {`name`, `rating`}; `sortOrder` ∈ {`asc`, `desc`}; desempate por `id` para orden estable; hoteles sin reseñas al final en ambos sentidos (`NULLS LAST`). |
 | Estado y eliminación | `PATCH .../status` para activar/desactivar; `DELETE` es **físico**. |
-| Calificación | Calculada desde reseñas aprobadas; nunca aceptada en DTOs de creación/edición; columna interna `rating_avg`, propiedad API `rating`. |
+| Calificación | Calculada desde todas las reseñas registradas; nunca aceptada en DTOs de creación/edición; columna interna `rating_avg`, propiedad API `rating`. |
 | Health | `/api/health` y `/api/health/ready` (fuera del prefijo `/api/v1`). |
 | Swagger/OpenAPI | `/api/docs` (UI) y `/api-json` (documento). |
 | Errores | Formato estándar con `statusCode`, `code`, `message`, `details?`, `requestId`; validación con **400** (`VALIDATION_ERROR`), no 422. |
@@ -103,7 +103,7 @@ Módulos NestJS y responsabilidades:
 | `UsersModule` | Consulta de usuarios para autenticación; sin endpoints de gestión en v1. |
 | `HotelsModule` | CRUD de hoteles, estado, eliminación física, fotos y listado público. |
 | `RoomsModule` | Tipos de habitación, unidades físicas y cálculo de disponibilidad. |
-| `ReviewsModule` | Modelo/agregado de calificación (recálculo de `rating` y `reviewCount`); sin endpoints públicos en v1. |
+| `ReviewsModule` | CRUD de la reseña propia, listado público paginado, cálculo transaccional de `ratingAvg` y `reviewCount`. |
 | `HealthModule` | `/api/health` y `/api/health/ready`. |
 | `Common` | Guards (`JwtAuthGuard`, `RolesGuard`), decoradores (`@Roles`, `@CurrentUser`), filtro global de excepciones, interceptor/middleware de `requestId`, pipe de validación, interceptores de logging. |
 
@@ -193,7 +193,7 @@ frontend/src/app/
 | `User` | `id` UUID, `email` único (≤180), `passwordHash`, `role` (`USER`/`ADMIN`), `isActive`, timestamps | Sin registro público. Seed crea admin y un usuario no-admin para probar `403`. |
 | `Hotel` | `id` UUID, `name` (1–150, trim), `description` (opcional), `address` (≤250), `city` (≤100), `country` (≤100), `timezone` IANA, `status` (`ACTIVE`/`INACTIVE`), `ratingAvg` (nullable), `reviewCount` (default 0), timestamps | Nombre obligatorio; duplicados permitidos (UUID distinto); `rating` no editable; público solo `ACTIVE`. |
 | `HotelPhoto` | `id`, `hotelId`, `url`, `altText?`, `sortOrder`, `isPrimary`, timestamps | Máximo una principal por hotel; solo `http/https`. |
-| `Review` | `id`, `hotelId`, `rating` (entero 1–5), `comment?`, `status` (`PENDING`/`APPROVED`/`REJECTED`), `deletedAt?`, timestamps | Solo `APPROVED` y no eliminadas suman; sin endpoints de gestión en v1. |
+| `HotelReview` | `id`, `hotelId`, `userId`, `rating` (entero 1–5), `comment?`, timestamps | Unique `(hotelId, userId)`; FK en cascada a `Hotel` y `User`; todas las reseñas cuentan; endpoints propios de Fase 6 y sin moderación en v1. |
 | `RoomType` | `id`, `hotelId`, `name`, `description?`, `capacity` (>0), `bedConfiguration?`, `basePrice` (≥0), `currency` (ISO 4217, default `COP`), `isActive`, timestamps | Preview de tipo comercial. |
 | `RoomUnit` | `id`, `hotelId`, `roomTypeId`, `roomNumber` (≤20), `status` (`ACTIVE`/`OUT_OF_SERVICE`), timestamps | `roomNumber` único dentro del hotel; la unidad debe pertenecer al hotel del tipo. |
 | `Reservation` | — | **No se crea en v1.** El esquema queda preparado para añadirla sin cambiar `RoomType`/`RoomUnit`. |
@@ -222,7 +222,13 @@ frontend/src/app/
 > - `Hotel.amenities` es `String[]` (default vacío), con migración `20261215210000_hotel_amenities`; el seed carga amenidades de ejemplo. El DTO admin acepta hasta 30 amenidades de 40 caracteres y el servicio recorta/elimina vacíos/deduplica.
 > - `HotelResponseDto` añade `amenities`, `priceFrom` y `currency`. `priceFrom`/`currency` no se persisten: se calculan con el tipo de habitación `ACTIVE` de menor `basePrice` incluido en la consulta de listado/detalle.
 > - La tarjeta pública muestra media o placeholder “Foto del hotel”, badge de tipo, favorito local (`localStorage`), ciudad/país, reseñas reales o “Sin reseñas”, hasta 3 amenidades y “+N más”, precio “Desde” y CTA “Ver hotel”.
-> - Siguen fuera de alcance las ofertas, la cancelación gratuita, los barrios/zonas y las reseñas reales; no se muestran datos inventados. La calificación usa la escala existente 0–5.
+> - Siguen fuera de alcance las ofertas, la cancelación gratuita y los barrios/zonas; no se muestran datos inventados. La calificación usa la escala existente 0–5.
+
+> **Actualización Fase 6 (implementada):**
+> - Nuevo modelo `HotelReview` (`id`, `hotelId`, `userId`, `rating` entero 1–5, `comment?`, timestamps) con migración `20261215230000_hotel_reviews`, unique `(hotelId, userId)`, CHECK de rating y FK en cascada a `Hotel` y `User`. `User` y `Hotel` incorporan la relación `hotelReviews`/`reviews`.
+> - `HotelReviewsService` hace upsert/delete de la reseña propia y recalcula `ratingAvg` (Decimal 3,2) y `reviewCount` dentro de la misma transacción Prisma, bloqueando la fila del hotel con `SELECT ... FOR UPDATE`.
+> - `HotelQueryDto` añade `minRating`, `maxRating` (1–5) y `sortBy=rating`; el índice `(status, rating_avg)` se añadió en `20261215240000_hotel_rating_index`.
+> - El seed crea 10 reseñas demo con las cuentas `admin@nts.local` y `user@nts.local` y recalcula los agregados.
 
 ### 6.2 Propuesta de `schema.prisma`
 
@@ -364,18 +370,18 @@ CREATE UNIQUE INDEX hotel_photos_one_primary
 
 ### 6.4 Cálculo de la calificación
 
-- `ReviewAggregateService` recalcula, dentro de la misma transacción que cualquier cambio de reseña, `ratingAvg = AVG(rating)` y `reviewCount = COUNT(*)` de reseñas `APPROVED` con `deletedAt IS NULL`, redondeando a 2 decimales (half-up); si no hay reseñas deja `ratingAvg = NULL` y `reviewCount = 0`.
+- `HotelReviewsService` recalcula, dentro de la misma transacción que cualquier alta/actualización/eliminación de la reseña propia, `ratingAvg = AVG(rating)` y `reviewCount = COUNT(*)` de todas las reseñas del hotel. El `Decimal(3,2)` de PostgreSQL redondea a dos decimales; si no hay reseñas deja `ratingAvg = null` y `reviewCount = 0`.
+- La operación bloquea la fila del hotel con `SELECT ... FOR UPDATE`, serializando escrituras concurrentes del mismo hotel. Si la reseña no existe al eliminar, responde 404; si el hotel no existe o no está `ACTIVE`, 404.
 - Orden por calificación: `NULLS LAST` en `asc` y `desc`, con `id` como criterio secundario. Prisma admite `orderBy: { ratingAvg: { sort, nulls: 'last' } }`.
-- En respuestas DTO, `Decimal` de Prisma se mapea a `number`; la propiedad API es `rating`.
-- En v1 no hay endpoints de creación de reseñas: el seed crea reseñas aprobadas y verifica la consistencia del agregado.
+- En respuestas DTO, `Decimal` de Prisma se mapea a `number`; la propiedad API es `rating`. Los endpoints de reseñas están implementados en Fase 6; no hay moderación ni estado de aprobación en v1.
 
 ### 6.5 Seed (`prisma db seed`, idempotente)
 
 - Administrador: `admin@nts.local` (contraseña vía variable de entorno de seed; se documenta en README una credencial ficticia de desarrollo).
 - Usuario autenticado sin rol `ADMIN` (p. ej. `user@nts.local`) para probar `403`.
-- 12–15 hoteles ficticios: activos e inactivos, con y sin reseñas (para `rating: null`), con 1–3 fotos cada uno y exactamente una principal cuando aplica.
-- Reseñas `APPROVED`/`PENDING` para los hoteles que deben tener calificación.
-- 1–3 tipos de habitación por hotel y varias unidades con estados `ACTIVE`/`OUT_OF_SERVICE`, números únicos dentro del hotel.
+- 12 hoteles ficticios: activos e inactivos, con y sin reseñas (para `rating: null`), con amenities y tipos/unidades.
+- 10 reseñas demo creadas con las cuentas `admin@nts.local` y `user@nts.local`; al final del seed se recalculan `ratingAvg` y `reviewCount` de todos los hoteles demo.
+- 3 tipos de habitación por hotel y 6 unidades por hotel con estados `AVAILABLE`/`MAINTENANCE`/`INACTIVE`, números únicos dentro del hotel.
 
 ## 7. Contrato API (resumen)
 
@@ -451,8 +457,8 @@ Público `GET /api/v1/hotels`:
 | Parámetro | Tipo | Default | Regla |
 | --- | --- | --- | --- |
 | `search` | string | — | Coincidencia parcial sobre `name`, sin distinguir mayúsculas (`ILIKE`). |
-| `minRating` | number 0–5 | — | Promedio ≥ valor. Hoteles sin reseñas no coinciden. |
-| `maxRating` | number 0–5 | — | Promedio ≤ valor. `minRating <= maxRating`; si no, `400`. |
+| `minRating` | number 1–5 | — | Promedio ≥ valor. Hoteles sin reseñas no coinciden. |
+| `maxRating` | number 1–5 | — | Promedio ≤ valor. `minRating <= maxRating`; si no, `400`. |
 | `sortBy` | `name` \| `rating` | `name` | Solo campos permitidos. |
 | `sortOrder` | `asc` \| `desc` | `asc` | — |
 | `page` | integer ≥1 | 1 | — |
@@ -467,7 +473,7 @@ Público `GET /api/v1/hotels`:
 > - `GET /api/v1/hotels` acepta `search`, `city` (coincidencia parcial insensible a mayúsculas), `sortBy` (`name`, `city`, `createdAt`), `sortOrder` (`asc`, `desc`), `page` y `limit` (máximo 50). Por defecto: `sortBy=name`, `sortOrder=asc`, con desempate por `id`.
 > - `status` solo lo usa el ADMIN en la API; sin token el backend siempre restringe a `ACTIVE`. El catálogo público envía además `status=ACTIVE` para que una sesión ADMIN tampoco muestre inactivos.
 > - Nuevo endpoint público `GET /api/v1/hotels/cities`: ciudades distintas de hoteles activos, ordenadas.
-> - No se implementan `minRating`, `maxRating`, `sortBy=rating` ni filtro por precio. `sortBy=rating` responde `400`.
+> - En Fase 5 no se implementaron `minRating`, `maxRating`, `sortBy=rating` ni filtro por precio. El filtro/orden por calificación se incorporó en Fase 6 (ver nota siguiente); el filtro por precio sigue fuera de alcance.
 > - Los endpoints administrativos siguen bajo `/api/v1/hotels` (no existe el prefijo `/api/v1/admin/...`).
 
 > **Actualización búsqueda avanzada (implementada):**
@@ -475,12 +481,19 @@ Público `GET /api/v1/hotels`:
 > - El filtro de disponibilidad se calcula sobre todos los hoteles candidatos antes de paginar, para que `totalItems` y `totalPages` sean correctos. No se hace una consulta por hotel para obtener la portada.
 > - `GET /api/v1/hotels/:id/availability` acepta `rooms` (default 1) y la respuesta incluye `rooms`. Regla v1: capacidad por habitación `ceil(guests / rooms)` y `rooms` unidades disponibles de un mismo tipo; no se combinan tipos.
 > - La experiencia pública envía por defecto `propertyType=HOTEL`; `/hotels` sin fechas muestra todos los hoteles `HOTEL` activos. El campo Destino se apoya en las ciudades activas de `/hotels/cities` y también acepta el nombre de un hotel.
-> - Siguen fuera de alcance los filtros por precio y por calificación, las reseñas y la comparación de precios/opiniones; el texto de portada se ajustó a las capacidades reales.
+> - En la actualización de búsqueda seguían fuera de alcance los filtros por precio y calificación, las reseñas y la comparación de precios/opiniones; el texto de portada se ajustó a las capacidades reales. Las reseñas y el filtro/orden por calificación se implementaron después en Fase 6.
 
 > **Actualización tarjeta pública (implementada):**
 > - La respuesta de hotel añade `amenities` (texto), `priceFrom` (número o `null`) y `currency` (código ISO o `null`). `priceFrom` es el menor `basePrice` entre los tipos `ACTIVE` del hotel; no depende de las fechas de la búsqueda.
 > - La tarjeta usa el tipo de alojamiento como badge; las ofertas/cancelación gratuita no están modeladas y no se renderizan. Los favoritos son locales al dispositivo (`nts.favoriteHotels`) y no se sincronizan con backend.
 > - El formulario admin añade el campo Amenidades como lista separada por comas; el backend normaliza el arreglo. Las pruebas cubren creación/actualización, precio mínimo, tarjeta, favoritos y E2E de navegador.
+
+> **Actualización Fase 6 (implementada):**
+> - `POST /api/v1/hotels/:hotelId/reviews` (autenticado; cualquier rol, siempre como el usuario del JWT): body `{ rating: 1–5 entero, comment?: string ≤2000 }`; crea o reemplaza la reseña propia; hotel inexistente/inactivo → 404. Responde `{ id, hotelId, rating, comment, createdAt, hotelRating: { ratingAvg, reviewCount } }`.
+> - `GET /api/v1/hotels/:hotelId/reviews` (público): `page`, `limit` (máx. 50), `sortBy=createdAt|rating`, `sortOrder=asc|desc`; items `{ id, rating, comment, createdAt, user: { firstName, lastName } }`; paginación uniforme; 404 si el hotel no está activo.
+> - `GET /api/v1/hotels/:hotelId/reviews/me` (autenticado): reseña propia o respuesta vacía si no existe. `DELETE /api/v1/hotels/:hotelId/reviews/me`: 204, solo la propia, recalcula agregados; 404 si no existe.
+> - `GET /api/v1/hotels` añade `minRating`/`maxRating` (1–5, decimales permitidos), `minRating <= maxRating` (si no, 400) y `sortBy=rating` con `NULLS LAST`; los hoteles sin reseñas se excluyen con filtros de rating y quedan al final al ordenar.
+> - DTOs de hoteles no aceptan `ratingAvg` ni `reviewCount` (400 por `forbidNonWhitelisted`). Reseñas demo en seed y UI descrita en `frontend/README.md`.
 
 ### 7.4 Ejemplos de respuesta
 
@@ -595,8 +608,9 @@ CORS_ORIGIN=http://localhost:4200
 
 ### 9.2 Componentes y comportamiento
 
-- **Catálogo público:** `HotelFiltersComponent` (búsqueda por nombre, rango de calificación, orden por nombre/calificación, dirección y limpiar). Cambios consultan el backend; debounce en texto; `switchMap` para cancelar/descartar respuestas obsoletas; reiniciar `page` a 1 al cambiar un filtro; opcionalmente reflejar filtros en query params para compartir/recuperar búsqueda.
-- **Tarjeta de hotel:** imagen principal o placeholder, nombre, promedio y número de reseñas, descripción breve y ubicación si existe, acción de detalle; contempla sin reseñas e imagen no disponible.
+- **Catálogo público:** `HotelSearchBarComponent` (pestañas por tipo, destino, fechas, adultos/niños/habitaciones) y controles de calificación mínima/máxima y orden por nombre/ciudad/calificación/recientes, sincronizados con la URL; paginación de servidor y estados loading/empty/error. Sin debounce: la búsqueda se aplica al pulsar Buscar.
+- **Tarjeta de hotel:** `HotelCardComponent` con media o placeholder “Foto del hotel”, badge de tipo, favorito local, nombre, ubicación, promedio/reseñas reales o “Sin reseñas”, amenidades, precio “Desde” y CTA “Ver hotel”.
+- **Ficha:** galería, información, tipos de habitación, disponibilidad y `HotelReviewsComponent`; el detalle recarga los agregados del hotel tras crear/editar/eliminar una reseña.
 - **Paginación:** conectada a paginación de servidor y conserva filtros activos.
 - **Estados:** `loading` (evitar dobles envíos), `success`, `empty` (sin resultados, no es error) y `error` (con reintento cuando aplique).
 - **Admin:** tabla/lista responsive (en pantallas pequeñas se transforma en tarjetas o scroll horizontal controlado), acciones editar/eliminar, confirmación antes de eliminar (`ConfirmDialogComponent`), notificaciones de éxito ("Hotel actualizado") y errores comprensibles.
@@ -727,7 +741,7 @@ Estimaciones orientativas para un desarrollador; son ajustables y dependen de la
 | 7 | Precisión de la calificación | Redondeo a 2 decimales (half-up); UI formatea a 1–2 decimales. Confirmar si se requiere 1 decimal. |
 | 8 | Alcance de precios en disponibilidad | `basePrice` + `currency` se muestran en tipos de habitación; no hay cálculo de total por noches. |
 | 9 | Generación de tipos TypeScript desde OpenAPI | Recomendado como script (`openapi-typescript`); fallback manual sincronizado en `core/models`. |
-| 10 | Creación/moderación de reseñas | Fuera de alcance v1; el modelo y el cálculo existen. |
+| 10 | Creación/moderación de reseñas | Creación/edición/eliminación de la reseña propia implementada en Fase 6; la moderación de reseñas ajenas por ADMIN sigue fuera de alcance. El borrado de usuario es en cascada y no hay endpoint de baja de usuario; si se añade, debe recalcular los agregados de los hoteles afectados. |
 
 ## 14. Próximos pasos inmediatos
 

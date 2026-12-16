@@ -27,6 +27,7 @@ import { RoomsService } from '../../../../hotels/services/rooms.service';
 import { AvailabilitySearchComponent } from '../../components/availability-search/availability-search.component';
 import { HotelGalleryComponent } from '../../components/hotel-gallery/hotel-gallery.component';
 import { HotelInformationComponent } from '../../components/hotel-information/hotel-information.component';
+import { HotelReviewsComponent } from '../../components/hotel-reviews/hotel-reviews.component';
 import { RoomTypeListComponent } from '../../components/room-type-list/room-type-list.component';
 
 @Component({
@@ -39,6 +40,7 @@ import { RoomTypeListComponent } from '../../components/room-type-list/room-type
     HlmSkeletonImports,
     HotelGalleryComponent,
     HotelInformationComponent,
+    HotelReviewsComponent,
     RoomTypeListComponent,
     AvailabilitySearchComponent,
   ],
@@ -82,6 +84,28 @@ export class HotelDetailComponent implements OnInit {
     }
 
     this.load(hotelId);
+  }
+
+  /** Refresca solo los agregados del hotel tras crear/editar/eliminar una reseña. */
+  protected refreshHotel(): void {
+    const hotelId = this.hotel()?.id;
+    if (!hotelId) {
+      return;
+    }
+
+    this.hotelsService
+      .getById(hotelId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (hotel) => {
+          if (hotel.status === 'ACTIVE') {
+            this.hotel.set(hotel);
+          }
+        },
+        error: () => {
+          // La sección de reseñas conserva su propio mensaje de error.
+        },
+      });
   }
 
   private load(hotelId: string): void {

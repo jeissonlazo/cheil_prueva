@@ -108,11 +108,17 @@ export class HotelsService {
     const adults = query.adults ?? 1;
     const children = query.children ?? 0;
     const rooms = query.rooms ?? 1;
+    const minRating = query.minRating;
+    const maxRating = query.maxRating;
     const sortBy = query.sortBy ?? 'name';
     const sortOrder = query.sortOrder ?? 'asc';
 
     if (Boolean(checkIn) !== Boolean(checkOut)) {
       throw new BadRequestException('checkIn y checkOut deben enviarse juntos');
+    }
+
+    if (minRating !== undefined && maxRating !== undefined && minRating > maxRating) {
+      throw new BadRequestException('minRating no puede ser mayor que maxRating');
     }
 
     const where = {
@@ -127,6 +133,14 @@ export class HotelsService {
           }
         : {}),
       ...(query.propertyType ? { propertyType: query.propertyType } : {}),
+      ...(minRating !== undefined || maxRating !== undefined
+        ? {
+            ratingAvg: {
+              ...(minRating !== undefined ? { gte: minRating } : {}),
+              ...(maxRating !== undefined ? { lte: maxRating } : {}),
+            },
+          }
+        : {}),
       ...(isAdmin
         ? query.status
           ? { status: query.status }
@@ -135,11 +149,13 @@ export class HotelsService {
     };
 
     const orderBy: Prisma.HotelOrderByWithRelationInput[] =
-      sortBy === 'city'
-        ? [{ city: sortOrder }, { id: 'asc' }]
-        : sortBy === 'createdAt'
-          ? [{ createdAt: sortOrder }, { id: 'asc' }]
-          : [{ name: sortOrder }, { id: 'asc' }];
+      sortBy === 'rating'
+        ? [{ ratingAvg: { sort: sortOrder, nulls: 'last' } }, { id: 'asc' }]
+        : sortBy === 'city'
+          ? [{ city: sortOrder }, { id: 'asc' }]
+          : sortBy === 'createdAt'
+            ? [{ createdAt: sortOrder }, { id: 'asc' }]
+            : [{ name: sortOrder }, { id: 'asc' }];
 
     if (checkIn && checkOut) {
       // La disponibilidad debe filtrarse antes de paginar: no basta con

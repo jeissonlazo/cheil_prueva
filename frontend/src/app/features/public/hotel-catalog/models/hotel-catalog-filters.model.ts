@@ -10,6 +10,8 @@ export type HotelCatalogSort =
   | 'name_desc'
   | 'city_asc'
   | 'city_desc'
+  | 'rating_desc'
+  | 'rating_asc'
   | 'recent';
 
 export interface HotelSearchCriteria {
@@ -25,6 +27,8 @@ export interface HotelSearchCriteria {
 
 export interface HotelCatalogFiltersValue extends HotelSearchCriteria {
   sort: HotelCatalogSort;
+  minRating: number | null;
+  maxRating: number | null;
 }
 
 export const DEFAULT_GUESTS = {
@@ -46,6 +50,8 @@ export const DEFAULT_HOTEL_SEARCH_CRITERIA: HotelSearchCriteria = {
 export const DEFAULT_HOTEL_CATALOG_FILTERS: HotelCatalogFiltersValue = {
   ...DEFAULT_HOTEL_SEARCH_CRITERIA,
   sort: 'name_asc',
+  minRating: null,
+  maxRating: null,
 };
 
 export const HOTEL_CATALOG_SORT_OPTIONS: ReadonlyArray<{
@@ -56,7 +62,19 @@ export const HOTEL_CATALOG_SORT_OPTIONS: ReadonlyArray<{
   { value: 'name_desc', label: 'Nombre (Z–A)' },
   { value: 'city_asc', label: 'Ciudad (A–Z)' },
   { value: 'city_desc', label: 'Ciudad (Z–A)' },
+  { value: 'rating_desc', label: 'Mejor calificación' },
+  { value: 'rating_asc', label: 'Menor calificación' },
   { value: 'recent', label: 'Más recientes' },
+];
+
+const RATING_FILTER_VALUES = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5];
+
+export const HOTEL_RATING_FILTER_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: '', label: 'Cualquiera' },
+  ...RATING_FILTER_VALUES.map((value) => ({
+    value: String(value),
+    label: value.toFixed(1),
+  })),
 ];
 
 const SORT_CONFIG: Record<
@@ -67,6 +85,8 @@ const SORT_CONFIG: Record<
   name_desc: { sortBy: 'name', sortOrder: 'desc' },
   city_asc: { sortBy: 'city', sortOrder: 'asc' },
   city_desc: { sortBy: 'city', sortOrder: 'desc' },
+  rating_desc: { sortBy: 'rating', sortOrder: 'desc' },
+  rating_asc: { sortBy: 'rating', sortOrder: 'asc' },
   recent: { sortBy: 'createdAt', sortOrder: 'desc' },
 };
 
@@ -80,8 +100,21 @@ export function isHotelCatalogSort(
     value === 'name_desc' ||
     value === 'city_asc' ||
     value === 'city_desc' ||
+    value === 'rating_desc' ||
+    value === 'rating_asc' ||
     value === 'recent'
   );
+}
+
+/** Convierte un valor de query/select a límite de calificación válido (1–5). */
+export function parseHotelRatingFilterValue(
+  value: string | null | undefined,
+): number | null {
+  if (value === null || value === undefined || value.trim() === '') {
+    return null;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 1 && parsed <= 5 ? parsed : null;
 }
 
 /** Convierte los filtros de la UI pública al contrato de `GET /hotels`. */
@@ -105,6 +138,8 @@ export function toHotelFilter(
           rooms: filters.rooms,
         }
       : {}),
+    ...(filters.minRating !== null ? { minRating: filters.minRating } : {}),
+    ...(filters.maxRating !== null ? { maxRating: filters.maxRating } : {}),
     sortBy: sort.sortBy,
     sortOrder: sort.sortOrder,
     status: 'ACTIVE',
@@ -130,6 +165,23 @@ export function toHotelSearchQueryParams(
   if (criteria.checkIn && criteria.checkOut) {
     params['checkIn'] = criteria.checkIn;
     params['checkOut'] = criteria.checkOut;
+  }
+  return params;
+}
+
+/** Query params del catálogo, incluyendo orden y rango de calificación. */
+export function toHotelCatalogQueryParams(
+  filters: HotelCatalogFiltersValue,
+): Record<string, string> {
+  const params = toHotelSearchQueryParams(filters);
+  if (filters.sort !== 'name_asc') {
+    params['sort'] = filters.sort;
+  }
+  if (filters.minRating !== null) {
+    params['minRating'] = String(filters.minRating);
+  }
+  if (filters.maxRating !== null) {
+    params['maxRating'] = String(filters.maxRating);
   }
   return params;
 }
@@ -168,12 +220,24 @@ function parseOccupancy(
 /** Interpreta los query params del catálogo con valores seguros por defecto. */
 export function parseHotelCatalogFilters(params: {
   get(name: string): string | null;
-}): { criteria: HotelSearchCriteria; sort: HotelCatalogSort } {
+}): {
+  criteria: HotelSearchCriteria;
+  sort: HotelCatalogSort;
+  minRating: number | null;
+  maxRating: number | null;
+} {
   const checkIn = parseDateParam(params.get('checkIn'));
   const checkOut = parseDateParam(params.get('checkOut'));
   const hasBothDates = Boolean(checkIn && checkOut);
   const propertyTypeParam = params.get('propertyType');
   const sortParam = params.get('sort');
+
+  let minRating = parseHotelRatingFilterValue(params.get('minRating'));
+  let maxRating = parseHotelRatingFilterValue(params.get('maxRating'));
+  if (minRating !== null && maxRating !== null && minRating > maxRating) {
+    minRating = null;
+    maxRating = null;
+  }
 
   return {
     criteria: {
@@ -194,5 +258,7 @@ export function parseHotelCatalogFilters(params: {
       rooms: parseOccupancy(params.get('rooms'), DEFAULT_GUESTS.rooms, 1),
     },
     sort: isHotelCatalogSort(sortParam) ? sortParam : 'name_asc',
+    minRating,
+    maxRating,
   };
 }

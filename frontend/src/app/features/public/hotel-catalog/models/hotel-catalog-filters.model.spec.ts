@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_HOTEL_CATALOG_FILTERS,
   parseHotelCatalogFilters,
+  toHotelCatalogQueryParams,
   toHotelDetailQueryParams,
   toHotelFilter,
   toHotelSearchQueryParams,
@@ -18,6 +19,8 @@ describe('modelo de filtros del catálogo', () => {
     const parsed = parseHotelCatalogFilters(paramMap({}));
 
     expect(parsed.sort).toBe('name_asc');
+    expect(parsed.minRating).toBeNull();
+    expect(parsed.maxRating).toBeNull();
     expect(parsed.criteria).toEqual({
       destination: '',
       propertyType: 'HOTEL',
@@ -73,6 +76,30 @@ describe('modelo de filtros del catálogo', () => {
     ).toMatchObject({ adults: 2, children: 0, rooms: 1, propertyType: 'HOTEL' });
   });
 
+  it('interpreta el rango de calificación y el orden por calificación', () => {
+    const parsed = parseHotelCatalogFilters(
+      paramMap({
+        minRating: '4.5',
+        maxRating: '5',
+        sort: 'rating_desc',
+      }),
+    );
+
+    expect(parsed.minRating).toBe(4.5);
+    expect(parsed.maxRating).toBe(5);
+    expect(parsed.sort).toBe('rating_desc');
+
+    expect(
+      parseHotelCatalogFilters(paramMap({ minRating: '4', maxRating: '3' })),
+    ).toMatchObject({ minRating: null, maxRating: null });
+    expect(
+      parseHotelCatalogFilters(paramMap({ minRating: '0', maxRating: '6' })),
+    ).toMatchObject({ minRating: null, maxRating: null });
+    expect(
+      parseHotelCatalogFilters(paramMap({ minRating: 'abc', maxRating: '5' })),
+    ).toMatchObject({ minRating: null, maxRating: 5 });
+  });
+
   it('convierte la búsqueda al contrato de GET /hotels', () => {
     const full = toHotelFilter(
       {
@@ -121,6 +148,42 @@ describe('modelo de filtros del catálogo', () => {
       status: 'ACTIVE',
       page: 1,
       limit: 9,
+    });
+  });
+
+  it('envía los límites de calificación y el orden por rating a la API', () => {
+    const filters = {
+      ...DEFAULT_HOTEL_CATALOG_FILTERS,
+      destination: 'Cartagena',
+      minRating: 4.5,
+      maxRating: 5,
+      sort: 'rating_desc' as const,
+      checkIn: '2099-01-10',
+      checkOut: '2099-01-12',
+    };
+
+    expect(toHotelFilter(filters, 1, 9)).toMatchObject({
+      destination: 'Cartagena',
+      minRating: 4.5,
+      maxRating: 5,
+      sortBy: 'rating',
+      sortOrder: 'desc',
+      checkIn: '2099-01-10',
+      checkOut: '2099-01-12',
+      adults: 2,
+      children: 0,
+      rooms: 1,
+    });
+
+    expect(toHotelCatalogQueryParams(filters)).toMatchObject({
+      destination: 'Cartagena',
+      minRating: '4.5',
+      maxRating: '5',
+      sort: 'rating_desc',
+      propertyType: 'HOTEL',
+      adults: '2',
+      children: '0',
+      rooms: '1',
     });
   });
 

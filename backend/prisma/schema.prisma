@@ -28,6 +28,7 @@ model User {
 
   passwordResetCodes PasswordResetCode[]
   refreshTokens      RefreshToken[]
+  hotelReviews       HotelReview[]
 
   @@map("users")
 }
@@ -87,7 +88,7 @@ model Hotel {
   propertyType HotelPropertyType @default(HOTEL) @map("property_type")
   amenities   String[]    @default([])
   status      HotelStatus @default(ACTIVE)
-  // Preparados para el módulo de reseñas; permanecen null/0 mientras no existan reseñas.
+  // Agregados mantenidos por HotelReviewsService; con 0 reseñas queda null/0.
   ratingAvg   Decimal?    @map("rating_avg") @db.Decimal(3, 2)
   reviewCount Int         @default(0) @map("review_count")
   createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz()
@@ -96,12 +97,36 @@ model Hotel {
   photos    HotelPhoto[]
   roomTypes RoomType[]
   roomUnits RoomUnit[]
+  reviews   HotelReview[]
 
   @@index([status])
   @@index([status, propertyType])
+  @@index([status, ratingAvg])
   @@index([name])
   @@index([createdAt])
   @@map("hotels")
+}
+
+// Calificaciones de usuarios: una por usuario y hotel. Los agregados se
+// mantienen en Hotel dentro de la misma transacción que cada cambio de reseña.
+model HotelReview {
+  id        String   @id @default(uuid()) @db.Uuid
+  hotelId   String   @map("hotel_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  rating    Int
+  comment   String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz()
+
+  hotel Hotel @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  // Política de usuario: al eliminar la cuenta se eliminan sus reseñas.
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([hotelId, userId])
+  @@index([hotelId, createdAt])
+  @@index([hotelId, rating])
+  @@index([userId])
+  @@map("hotel_reviews")
 }
 
 // Fotografías del hotel: metadatos; el binario se almacena en Cloudinary.

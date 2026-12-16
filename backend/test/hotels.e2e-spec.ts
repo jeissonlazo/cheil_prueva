@@ -128,6 +128,19 @@ describe('Hotels (e2e)', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send(hotelPayload({ amenities: 'Wi-Fi' }))
       .expect(400);
+
+    // Los agregados de reseñas nunca se aceptan por los endpoints de hoteles.
+    await request(app.getHttpServer())
+      .post('/api/v1/hotels')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(hotelPayload({ ratingAvg: 5 }))
+      .expect(400);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/hotels')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(hotelPayload({ reviewCount: 10 }))
+      .expect(400);
   });
 
   it('ADMIN crea, consulta, actualiza, cambia estado y elimina un hotel', async () => {
@@ -168,6 +181,12 @@ describe('Hotels (e2e)', () => {
       .expect(200);
     expect(updated.body.name).toBe(`${created.body.name} editado`);
     expect(updated.body.city).toBe('Cali');
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/hotels/${id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ ratingAvg: 5 })
+      .expect(400);
 
     // Activar y verificar visibilidad pública.
     const activated = await request(app.getHttpServer())
@@ -531,7 +550,13 @@ describe('Hotels (e2e)', () => {
     await request(app.getHttpServer()).get('/api/v1/hotels?limit=1000').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?page=0').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?status=OTRO').expect(400);
-    await request(app.getHttpServer()).get('/api/v1/hotels?sortBy=rating').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?sortBy=otro').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?minRating=0').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?maxRating=6').expect(400);
+    await request(app.getHttpServer()).get('/api/v1/hotels?minRating=abc').expect(400);
+    await request(app.getHttpServer())
+      .get('/api/v1/hotels?minRating=4&maxRating=3')
+      .expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?sortOrder=up').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?propertyType=CASA').expect(400);
     await request(app.getHttpServer()).get('/api/v1/hotels?checkIn=2099-01-10').expect(400);

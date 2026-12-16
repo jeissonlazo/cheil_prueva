@@ -9,6 +9,7 @@ import type { HotelPhoto } from '../../../../hotels/models/hotel-photo.model';
 import type { Hotel } from '../../../../hotels/models/hotel.model';
 import type { RoomType } from '../../../../hotels/models/room-type.model';
 import { HotelPhotosService } from '../../../../hotels/services/hotel-photos.service';
+import { HotelReviewsService } from '../../../../hotels/services/hotel-reviews.service';
 import { HotelsService } from '../../../../hotels/services/hotels.service';
 import { RoomsService } from '../../../../hotels/services/rooms.service';
 import { HotelDetailComponent } from './hotel-detail.component';
@@ -79,8 +80,15 @@ describe('HotelDetailComponent', () => {
     listRoomTypes: ReturnType<typeof vi.fn>;
     getAvailability: ReturnType<typeof vi.fn>;
   };
+  let reviewsService: {
+    list: ReturnType<typeof vi.fn>;
+    getMine: ReturnType<typeof vi.fn>;
+    upsert: ReturnType<typeof vi.fn>;
+    deleteMine: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
+    sessionStorage.clear();
     hotelsService = { getById: vi.fn().mockReturnValue(of(hotel)) };
     hotelPhotosService = { list: vi.fn().mockReturnValue(of(photos)) };
     roomsService = {
@@ -96,6 +104,17 @@ describe('HotelDetailComponent', () => {
         }),
       ),
     };
+    reviewsService = {
+      list: vi.fn().mockReturnValue(
+        of({
+          items: [],
+          pagination: { page: 1, limit: 5, totalItems: 0, totalPages: 0 },
+        }),
+      ),
+      getMine: vi.fn().mockReturnValue(of(null)),
+      upsert: vi.fn(),
+      deleteMine: vi.fn(),
+    };
 
     await TestBed.configureTestingModule({
       providers: [
@@ -103,6 +122,7 @@ describe('HotelDetailComponent', () => {
         { provide: HotelsService, useValue: hotelsService },
         { provide: HotelPhotosService, useValue: hotelPhotosService },
         { provide: RoomsService, useValue: roomsService },
+        { provide: HotelReviewsService, useValue: reviewsService },
       ],
     }).compileComponents();
   });
@@ -133,6 +153,13 @@ describe('HotelDetailComponent', () => {
     expect(text).not.toContain('Suite Inactiva');
     expect(text).toContain('Consulta de disponibilidad');
     expect(text).toContain('no constituye una reserva');
+    expect(text).toContain('Calificaciones y reseñas');
+    expect(reviewsService.list).toHaveBeenCalledWith(hotel.id, {
+      page: 1,
+      limit: 5,
+      sortBy: 'createdAt',
+      sortOrder: 'desc',
+    });
     expect(text).not.toContain('/ 5');
 
     expect(

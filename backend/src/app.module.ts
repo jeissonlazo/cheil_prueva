@@ -7,6 +7,7 @@ import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { HotelPhotosModule } from './modules/hotel-photos/hotel-photos.module.js';
 import { HotelsModule } from './modules/hotels/hotels.module.js';
+import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { RoomsModule } from './modules/rooms/rooms.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -33,6 +34,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     HotelsModule,
     HotelPhotosModule,
     RoomsModule,
+    ReviewsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -24,11 +24,13 @@ import { HotelSearchBarComponent } from '../../components/hotel-search-bar/hotel
 import {
   DEFAULT_HOTEL_CATALOG_FILTERS,
   HOTEL_CATALOG_SORT_OPTIONS,
+  HOTEL_RATING_FILTER_OPTIONS,
   isHotelCatalogSort,
   parseHotelCatalogFilters,
+  parseHotelRatingFilterValue,
+  toHotelCatalogQueryParams,
   toHotelDetailQueryParams,
   toHotelFilter,
-  toHotelSearchQueryParams,
   type HotelCatalogFiltersValue,
   type HotelCatalogSort,
   type HotelSearchCriteria,
@@ -58,6 +60,7 @@ export class HotelCatalogComponent implements OnInit {
   protected readonly pageSize = 9;
   protected readonly skeletonCards = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   protected readonly sortOptions = HOTEL_CATALOG_SORT_OPTIONS;
+  protected readonly ratingFilterOptions = HOTEL_RATING_FILTER_OPTIONS;
 
   protected readonly filters = signal<HotelCatalogFiltersValue>({
     ...DEFAULT_HOTEL_CATALOG_FILTERS,
@@ -78,7 +81,12 @@ export class HotelCatalogComponent implements OnInit {
 
   ngOnInit(): void {
     const parsed = parseHotelCatalogFilters(this.route.snapshot.queryParamMap);
-    this.filters.set({ ...parsed.criteria, sort: parsed.sort });
+    this.filters.set({
+      ...parsed.criteria,
+      sort: parsed.sort,
+      minRating: parsed.minRating,
+      maxRating: parsed.maxRating,
+    });
     this.page.set(this.parsePage(this.route.snapshot.queryParamMap.get('page')));
 
     this.loadCities();
@@ -86,7 +94,13 @@ export class HotelCatalogComponent implements OnInit {
   }
 
   protected onSearch(criteria: HotelSearchCriteria): void {
-    this.filters.set({ ...criteria, sort: this.filters().sort });
+    const current = this.filters();
+    this.filters.set({
+      ...criteria,
+      sort: current.sort,
+      minRating: current.minRating,
+      maxRating: current.maxRating,
+    });
     this.page.set(1);
     this.updateUrl();
     this.loadHotels();
@@ -101,6 +115,38 @@ export class HotelCatalogComponent implements OnInit {
     this.page.set(1);
     this.updateUrl();
     this.loadHotels();
+  }
+
+  protected onMinRatingChange(value: string | null | undefined): void {
+    const minRating = parseHotelRatingFilterValue(value);
+    const current = this.filters();
+    const maxRating =
+      minRating !== null && current.maxRating !== null && current.maxRating < minRating
+        ? null
+        : current.maxRating;
+
+    this.filters.set({ ...current, minRating, maxRating });
+    this.page.set(1);
+    this.updateUrl();
+    this.loadHotels();
+  }
+
+  protected onMaxRatingChange(value: string | null | undefined): void {
+    const maxRating = parseHotelRatingFilterValue(value);
+    const current = this.filters();
+    const minRating =
+      maxRating !== null && current.minRating !== null && current.minRating > maxRating
+        ? null
+        : current.minRating;
+
+    this.filters.set({ ...current, minRating, maxRating });
+    this.page.set(1);
+    this.updateUrl();
+    this.loadHotels();
+  }
+
+  protected toRatingSelectValue(value: number | null): string {
+    return value === null ? '' : String(value);
   }
 
   protected onPageChange(page: number): void {
@@ -176,12 +222,8 @@ export class HotelCatalogComponent implements OnInit {
   }
 
   private updateUrl(): void {
-    const filters = this.filters();
-    const queryParams: Record<string, string> = toHotelSearchQueryParams(filters);
+    const queryParams = toHotelCatalogQueryParams(this.filters());
 
-    if (filters.sort !== 'name_asc') {
-      queryParams['sort'] = filters.sort;
-    }
     if (this.page() > 1) {
       queryParams['page'] = String(this.page());
     }
