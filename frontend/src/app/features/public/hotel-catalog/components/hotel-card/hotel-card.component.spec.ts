@@ -11,8 +11,10 @@ const baseHotel: Hotel = {
   address: 'Calle 10 # 20-30',
   city: 'Bogotá',
   country: 'Colombia',
-  propertyType: 'HOTEL',
+  accommodationType: 'HOTEL',
+  starCategory: 4,
   amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Spa'],
+  amenityCodes: ['POOL', 'BREAKFAST', 'WIFI', 'SPA'],
   status: 'ACTIVE',
   rating: null,
   reviewCount: 0,
@@ -51,7 +53,7 @@ describe('HotelCardComponent', () => {
   it('muestra portada, tipo, ubicación, amenidades, precio y CTA "Ver hotel"', () => {
     const fixture = createCard({
       ...baseHotel,
-      propertyType: 'APARTMENT',
+      accommodationType: 'APARTMENT',
       city: 'Cartagena',
       primaryPhotoUrl: 'https://res.cloudinary.com/demo/image/upload/central.jpg',
     });

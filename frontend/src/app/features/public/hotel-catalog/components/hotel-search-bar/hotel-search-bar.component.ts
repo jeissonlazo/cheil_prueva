@@ -1,8 +1,8 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  OnInit,
   computed,
+  effect,
   inject,
   input,
   output,
@@ -19,8 +19,8 @@ import { HlmDatePickerImports } from '@spartan-ng/helm/date-picker';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmInputImports } from '@spartan-ng/helm/input';
 import {
-  HOTEL_PROPERTY_TYPE_OPTIONS,
-  type HotelPropertyType,
+  HOTEL_ACCOMMODATION_TYPE_OPTIONS,
+  type HotelAccommodationType,
 } from '../../../../hotels/models/hotel.model';
 import {
   addDays,
@@ -53,20 +53,22 @@ import {
   styleUrl: './hotel-search-bar.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class HotelSearchBarComponent implements OnInit {
+export class HotelSearchBarComponent {
   private readonly formBuilder = inject(FormBuilder);
 
   readonly initialCriteria = input<HotelSearchCriteria>({
     ...DEFAULT_HOTEL_SEARCH_CRITERIA,
   });
   readonly cities = input<string[]>([]);
+  /** La portada muestra las pestañas; el catálogo delega el tipo al panel lateral. */
+  readonly showTypeTabs = input(true);
   readonly searchSubmit = output<HotelSearchCriteria>();
 
-  protected readonly propertyTypeOptions = HOTEL_PROPERTY_TYPE_OPTIONS;
+  protected readonly propertyTypeOptions = HOTEL_ACCOMMODATION_TYPE_OPTIONS;
   protected readonly minCheckInDate = startOfToday();
   protected readonly formatDate = formatDateShort;
 
-  protected readonly propertyType = signal<HotelPropertyType>('HOTEL');
+  protected readonly propertyType = signal<HotelAccommodationType>('HOTEL');
   protected readonly guests = signal<GuestSelection>({
     adults: DEFAULT_HOTEL_SEARCH_CRITERIA.adults,
     children: DEFAULT_HOTEL_SEARCH_CRITERIA.children,
@@ -92,22 +94,34 @@ export class HotelSearchBarComponent implements OnInit {
     return checkIn ? addDays(checkIn, 1) : undefined;
   });
 
-  ngOnInit(): void {
-    const initial = this.initialCriteria();
-    this.propertyType.set(initial.propertyType);
-    this.guests.set({
-      adults: initial.adults,
-      children: initial.children,
-      rooms: initial.rooms,
-    });
-    this.form.patchValue({
-      destination: initial.destination,
-      checkIn: parseApiDate(initial.checkIn),
-      checkOut: parseApiDate(initial.checkOut),
+  private lastInitialCriteria: HotelSearchCriteria | null = null;
+
+  constructor() {
+    effect(() => {
+      const initial = this.initialCriteria();
+      if (
+        this.lastInitialCriteria &&
+        this.sameCriteria(this.lastInitialCriteria, initial)
+      ) {
+        return;
+      }
+
+      this.lastInitialCriteria = { ...initial };
+      this.propertyType.set(initial.propertyType);
+      this.guests.set({
+        adults: initial.adults,
+        children: initial.children,
+        rooms: initial.rooms,
+      });
+      this.form.patchValue({
+        destination: initial.destination,
+        checkIn: parseApiDate(initial.checkIn),
+        checkOut: parseApiDate(initial.checkOut),
+      });
     });
   }
 
-  protected selectPropertyType(type: HotelPropertyType): void {
+  protected selectPropertyType(type: HotelAccommodationType): void {
     this.propertyType.set(type);
   }
 
@@ -118,6 +132,21 @@ export class HotelSearchBarComponent implements OnInit {
   protected clearDates(): void {
     this.form.controls.checkIn.setValue(null);
     this.form.controls.checkOut.setValue(null);
+  }
+
+  private sameCriteria(
+    previous: HotelSearchCriteria,
+    next: HotelSearchCriteria,
+  ): boolean {
+    return (
+      (!this.showTypeTabs() || previous.propertyType === next.propertyType) &&
+      previous.destination === next.destination &&
+      previous.checkIn === next.checkIn &&
+      previous.checkOut === next.checkOut &&
+      previous.adults === next.adults &&
+      previous.children === next.children &&
+      previous.rooms === next.rooms
+    );
   }
 
   protected submit(): void {

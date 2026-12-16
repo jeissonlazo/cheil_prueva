@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import type { User } from '../../generated/prisma/client.js';
 import { UserRole } from '../../generated/prisma/enums.js';
@@ -111,7 +112,7 @@ export class AuthService {
   }
 
   private async buildAuthResult(user: User): Promise<AuthResult> {
-    const payload = { sub: user.id, role: user.role };
+    const payload = { sub: user.id, role: user.role, jti: randomUUID() };
     const accessToken = await this.jwtService.signAsync(payload);
 
     return {

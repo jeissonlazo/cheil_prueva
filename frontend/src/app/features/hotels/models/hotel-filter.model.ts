@@ -1,4 +1,4 @@
-import type { HotelPropertyType, HotelStatus } from './hotel.model';
+import type { HotelAccommodationType, HotelStatus } from './hotel.model';
 
 export type HotelSortField = 'name' | 'city' | 'createdAt' | 'rating';
 export type HotelSortOrder = 'asc' | 'desc';
@@ -8,7 +8,10 @@ export interface HotelFilter {
   search?: string;
   city?: string;
   destination?: string;
-  propertyType?: HotelPropertyType;
+  /** Filtro nuevo: varios tipos se combinan con OR. */
+  accommodationTypes?: HotelAccommodationType[];
+  /** @deprecated Alias legado de un único tipo. */
+  propertyType?: HotelAccommodationType;
   checkIn?: string;
   checkOut?: string;
   adults?: number;
@@ -16,6 +19,13 @@ export interface HotelFilter {
   rooms?: number;
   minRating?: number;
   maxRating?: number;
+  minPrice?: number;
+  maxPrice?: number;
+  minStarCategory?: number;
+  /** Escala normalizada 0–10; el backend la convierte a la escala 1–5. */
+  minGuestScore?: number;
+  /** Códigos del catálogo; todos deben estar presentes (AND). */
+  amenities?: string[];
   sortBy?: HotelSortField;
   sortOrder?: HotelSortOrder;
   status?: HotelStatus;

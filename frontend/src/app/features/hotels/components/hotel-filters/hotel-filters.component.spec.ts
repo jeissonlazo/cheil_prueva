@@ -1,12 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HotelFiltersValue } from '../../models/hotel-filter.model';
-import { HotelFiltersComponent } from './hotel-filters.component';
+import { AdminHotelFiltersComponent } from './hotel-filters.component';
 
-describe('HotelFiltersComponent', () => {
+describe('AdminHotelFiltersComponent', () => {
   beforeEach(async () => {
     vi.useFakeTimers();
-    await TestBed.configureTestingModule({ imports: [HotelFiltersComponent] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [AdminHotelFiltersComponent] }).compileComponents();
   });
 
   afterEach(() => {
@@ -15,7 +15,7 @@ describe('HotelFiltersComponent', () => {
   });
 
   it('emite la búsqueda con debounce de 350 ms', () => {
-    const fixture = TestBed.createComponent(HotelFiltersComponent);
+    const fixture = TestBed.createComponent(AdminHotelFiltersComponent);
     fixture.detectChanges();
     const received: HotelFiltersValue[] = [];
     fixture.componentInstance.filtersChange.subscribe((value) => received.push(value));
@@ -33,7 +33,7 @@ describe('HotelFiltersComponent', () => {
   });
 
   it('emite el cambio de estado de inmediato combinado con la búsqueda', () => {
-    const fixture = TestBed.createComponent(HotelFiltersComponent);
+    const fixture = TestBed.createComponent(AdminHotelFiltersComponent);
     fixture.detectChanges();
     const received: HotelFiltersValue[] = [];
     fixture.componentInstance.filtersChange.subscribe((value) => received.push(value));
@@ -47,7 +47,7 @@ describe('HotelFiltersComponent', () => {
   });
 
   it('limpia ambos filtros y emite el estado vacío', () => {
-    const fixture = TestBed.createComponent(HotelFiltersComponent);
+    const fixture = TestBed.createComponent(AdminHotelFiltersComponent);
     fixture.detectChanges();
     const received: HotelFiltersValue[] = [];
     fixture.componentInstance.filtersChange.subscribe((value) => received.push(value));

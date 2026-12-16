@@ -6,9 +6,9 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTableImports } from '@spartan-ng/helm/table';
 import {
-  HOTEL_PROPERTY_TYPE_OPTIONS,
+  HOTEL_ACCOMMODATION_TYPE_OPTIONS,
   type Hotel,
-  type HotelPropertyType,
+  type HotelAccommodationType,
 } from '../../models/hotel.model';
 import { HotelStatusBadgeComponent } from '../hotel-status-badge/hotel-status-badge.component';
 
@@ -35,7 +35,9 @@ export class HotelTableComponent {
   readonly toggleStatus = output<Hotel>();
   readonly delete = output<Hotel>();
 
-  protected hotelPropertyTypeLabel(type: HotelPropertyType): string {
-    return HOTEL_PROPERTY_TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type;
+  protected hotelAccommodationTypeLabel(type: HotelAccommodationType): string {
+    return (
+      HOTEL_ACCOMMODATION_TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type
+    );
   }
 }

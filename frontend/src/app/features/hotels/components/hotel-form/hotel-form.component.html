@@ -84,34 +84,59 @@
     </hlm-field>
   </div>
 
-  <hlm-field>
-    <label hlmFieldLabel for="hotel-property-type">Tipo de alojamiento</label>
-    <hlm-native-select selectId="hotel-property-type" formControlName="propertyType">
-      @for (option of propertyTypeOptions; track option.value) {
-        <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
-      }
-    </hlm-native-select>
-    <hlm-field-error validator="required">El tipo de alojamiento es obligatorio.</hlm-field-error>
-  </hlm-field>
+  <div class="grid gap-5 sm:grid-cols-2">
+    <hlm-field>
+      <label hlmFieldLabel for="hotel-accommodation-type">Tipo de alojamiento</label>
+      <hlm-native-select selectId="hotel-accommodation-type" formControlName="accommodationType">
+        @for (option of accommodationTypeOptions; track option.value) {
+          <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
+        }
+      </hlm-native-select>
+      <hlm-field-error validator="required">El tipo de alojamiento es obligatorio.</hlm-field-error>
+    </hlm-field>
 
-  <hlm-field>
-    <label hlmFieldLabel for="hotel-amenities">Amenidades</label>
-    <input
-      hlmInput
-      id="hotel-amenities"
-      type="text"
-      name="amenities"
-      formControlName="amenities"
-      autocomplete="off"
-      placeholder="Wi-Fi, Desayuno, Piscina"
-    />
+    <hlm-field>
+      <label hlmFieldLabel for="hotel-star-category">Categoría</label>
+      <hlm-native-select selectId="hotel-star-category" formControlName="starCategory">
+        @for (option of starCategoryOptions; track option.value) {
+          <option hlmNativeSelectOption [value]="option.value">{{ option.label }}</option>
+        }
+      </hlm-native-select>
+      <p class="text-muted-foreground text-sm">
+        Categoría hotelera independiente de la puntuación de huéspedes.
+      </p>
+    </hlm-field>
+  </div>
+
+  <fieldset class="hotel-form__amenities">
+    <legend class="text-sm font-medium">Servicios</legend>
     <p class="text-muted-foreground text-sm">
-      Sepáralas con comas. Se muestran en la tarjeta pública del hotel.
+      Selecciona los servicios que ofrece el hotel. Los marcados como «Filtrable» se muestran en
+      el panel público del catálogo; los demás se conservan para administración.
     </p>
-    <hlm-field-error validator="maxlength">
-      Las amenidades no pueden superar 1000 caracteres.
-    </hlm-field-error>
-  </hlm-field>
+
+    @if (amenityCatalog().length === 0) {
+      <p class="text-muted-foreground text-sm">No hay servicios en el catálogo.</p>
+    } @else {
+      <div class="grid gap-2 sm:grid-cols-2">
+        @for (amenity of amenityCatalog(); track amenity.code) {
+          <label class="hotel-form__amenity">
+            <input
+              type="checkbox"
+              class="hotel-form__amenity-checkbox"
+              [attr.data-amenity-code]="amenity.code"
+              [checked]="isAmenitySelected(amenity.code)"
+              (change)="toggleAmenity(amenity.code, $event)"
+            />
+            <span>{{ amenity.name }}</span>
+            @if (amenity.isFilterable) {
+              <span class="text-primary text-xs">Filtrable</span>
+            }
+          </label>
+        }
+      </div>
+    }
+  </fieldset>
 
   <hlm-field>
     <label hlmFieldLabel for="hotel-status">Estado</label>

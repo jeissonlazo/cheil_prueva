@@ -2,6 +2,10 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import type { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
+import type {
+  HotelAmenityCatalogEntry,
+  HotelFilterOptions,
+} from '../models/hotel-filter-options.model';
 import type { HotelFilter } from '../models/hotel-filter.model';
 import type {
   CreateHotelRequest,
@@ -32,6 +36,11 @@ export class HotelsService {
     if (filter.destination?.trim()) {
       params = params.set('destination', filter.destination.trim());
     }
+    if (filter.accommodationTypes?.length) {
+      for (const type of filter.accommodationTypes) {
+        params = params.append('accommodationTypes', type);
+      }
+    }
     if (filter.propertyType) {
       params = params.set('propertyType', filter.propertyType);
     }
@@ -55,6 +64,23 @@ export class HotelsService {
     }
     if (filter.maxRating !== undefined) {
       params = params.set('maxRating', filter.maxRating);
+    }
+    if (filter.minPrice !== undefined) {
+      params = params.set('minPrice', filter.minPrice);
+    }
+    if (filter.maxPrice !== undefined) {
+      params = params.set('maxPrice', filter.maxPrice);
+    }
+    if (filter.minStarCategory !== undefined) {
+      params = params.set('minStarCategory', filter.minStarCategory);
+    }
+    if (filter.minGuestScore !== undefined) {
+      params = params.set('minGuestScore', filter.minGuestScore);
+    }
+    if (filter.amenities?.length) {
+      for (const code of filter.amenities) {
+        params = params.append('amenities', code);
+      }
     }
     if (filter.sortBy) {
       params = params.set('sortBy', filter.sortBy);
@@ -82,6 +108,16 @@ export class HotelsService {
   /** Ciudades con hoteles activos, para el filtro del catálogo público. */
   listCities(): Observable<string[]> {
     return this.http.get<string[]>(`${this.baseUrl}/cities`);
+  }
+
+  /** Rango real de precios y servicios del panel público. */
+  getFilterOptions(): Observable<HotelFilterOptions> {
+    return this.http.get<HotelFilterOptions>(`${this.baseUrl}/filter-options`);
+  }
+
+  /** Catálogo completo de servicios para el formulario admin. */
+  getAmenityCatalog(): Observable<HotelAmenityCatalogEntry[]> {
+    return this.http.get<HotelAmenityCatalogEntry[]>(`${this.baseUrl}/amenity-catalog`);
   }
 
   create(payload: CreateHotelRequest): Observable<Hotel> {

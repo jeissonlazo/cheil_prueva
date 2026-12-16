@@ -1,0 +1,217 @@
+<section class="hotel-filters" aria-label="Filtros de alojamiento">
+  <header class="hotel-filters__header">
+    <div>
+      <h2 class="text-base font-semibold tracking-tight">Filtros</h2>
+      <p class="text-muted-foreground text-xs">Refina tu búsqueda</p>
+    </div>
+    <button hlmBtn type="button" variant="ghost" size="sm" (click)="reset()">
+      Restablecer
+    </button>
+  </header>
+
+  @if (optionsLoading()) {
+    <div class="space-y-5" aria-label="Cargando filtros">
+      <div class="space-y-2">
+        <div hlmSkeleton class="h-4 w-28"></div>
+        <div hlmSkeleton class="h-2 w-full"></div>
+      </div>
+      <div class="space-y-2">
+        <div hlmSkeleton class="h-4 w-36"></div>
+        <div hlmSkeleton class="h-4 w-full"></div>
+        <div hlmSkeleton class="h-4 w-3/4"></div>
+      </div>
+      <div class="space-y-2">
+        <div hlmSkeleton class="h-4 w-24"></div>
+        <div hlmSkeleton class="h-8 w-full"></div>
+      </div>
+    </div>
+  } @else if (optionsError()) {
+    <div hlmAlert variant="destructive">
+      <h3 hlmAlertTitle>Opciones no disponibles</h3>
+      <p hlmAlertDescription>{{ optionsError() }}</p>
+      <div class="mt-3">
+        <button hlmBtn type="button" variant="outline" size="sm" (click)="loadOptions()">
+          Reintentar
+        </button>
+      </div>
+    </div>
+  } @else if (noOptions()) {
+    <hlm-empty>
+      <hlm-empty-header>
+        <h3 hlmEmptyTitle>Sin opciones de filtro</h3>
+        <p hlmEmptyDescription>
+          No hay precios ni servicios disponibles para filtrar en este momento.
+        </p>
+      </hlm-empty-header>
+    </hlm-empty>
+  } @else {
+    @if (priceRange().available) {
+      <section
+        class="hotel-filters__section"
+        [attr.aria-labelledby]="idPrefix() + '-price-heading'"
+      >
+        <div class="hotel-filters__section-heading">
+          <h3 class="hotel-filters__legend" [id]="idPrefix() + '-price-heading'">
+            Precio por noche
+          </h3>
+          <span class="text-muted-foreground text-xs">
+            {{ formatCurrency(lowPrice()) }} – {{ formatCurrency(highPrice()) }}
+          </span>
+        </div>
+        <p class="text-muted-foreground text-xs">
+          Rango disponible: {{ formatCurrency(priceRange().min) }} –
+          {{ formatCurrency(priceRange().max) }}
+        </p>
+
+        <div class="hotel-filters__slider">
+          <div class="hotel-filters__track" aria-hidden="true">
+            <div
+              class="hotel-filters__range-fill"
+              [style.left.%]="lowPercent()"
+              [style.width.%]="highPercent() - lowPercent()"
+            ></div>
+          </div>
+          <input
+            type="range"
+            class="hotel-filters__range-input"
+            aria-label="Precio mínimo por noche"
+            [min]="priceRange().min"
+            [max]="priceRange().max"
+            [step]="priceStep()"
+            [value]="lowPrice()"
+            (input)="onLowSliderInput($event)"
+            (change)="onPriceCommit()"
+          />
+          <input
+            type="range"
+            class="hotel-filters__range-input hotel-filters__range-input--max"
+            aria-label="Precio máximo por noche"
+            [min]="priceRange().min"
+            [max]="priceRange().max"
+            [step]="priceStep()"
+            [value]="highPrice()"
+            (input)="onHighSliderInput($event)"
+            (change)="onPriceCommit()"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <label class="hotel-filters__price-field">
+            <span class="text-muted-foreground text-xs">Mínimo (COP)</span>
+            <input
+              hlmInput
+              type="number"
+              inputmode="numeric"
+              class="h-9"
+              [value]="lowPrice()"
+              [min]="priceRange().min"
+              [max]="highPrice()"
+              [step]="priceStep()"
+              (change)="onMinPriceInput($event)"
+            />
+          </label>
+          <label class="hotel-filters__price-field">
+            <span class="text-muted-foreground text-xs">Máximo (COP)</span>
+            <input
+              hlmInput
+              type="number"
+              inputmode="numeric"
+              class="h-9"
+              [value]="highPrice()"
+              [min]="lowPrice()"
+              [max]="priceRange().max"
+              [step]="priceStep()"
+              (change)="onMaxPriceInput($event)"
+            />
+          </label>
+        </div>
+      </section>
+    }
+
+    @if (typeOptions().length > 0) {
+      <fieldset class="hotel-filters__section">
+        <legend class="hotel-filters__legend">Tipo de alojamiento</legend>
+        <div class="hotel-filters__options">
+          @for (option of typeOptions(); track option.value) {
+            <label class="hotel-filters__option">
+              <input
+                type="checkbox"
+                class="hotel-filters__checkbox"
+                [checked]="isTypeSelected(option.value)"
+                (change)="toggleType(option.value, $event)"
+              />
+              <span>{{ option.label }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+    }
+
+    @if (starCategories().length > 0) {
+      <fieldset class="hotel-filters__section">
+        <legend class="hotel-filters__legend">Categoría</legend>
+        <div class="hotel-filters__chips">
+          @for (category of starCategories(); track category) {
+            <button
+              type="button"
+              class="hotel-filters__chip"
+              [class.hotel-filters__chip--active]="minStarCategory() === category"
+              [attr.aria-pressed]="minStarCategory() === category"
+              (click)="selectStarCategory(category)"
+            >
+              <span class="hotel-filters__chip-mark" aria-hidden="true">
+                @if (minStarCategory() === category) {
+                  ✓
+                }
+              </span>
+              {{ starCategoryLabel(category) }}
+            </button>
+          }
+        </div>
+      </fieldset>
+    }
+
+    @if (guestScoreThresholds().length > 0) {
+      <fieldset class="hotel-filters__section">
+        <legend class="hotel-filters__legend">Puntuación de huéspedes</legend>
+        <div class="hotel-filters__chips">
+          @for (score of guestScoreThresholds(); track score) {
+            <button
+              type="button"
+              class="hotel-filters__chip"
+              [class.hotel-filters__chip--active]="minGuestScore() === score"
+              [attr.aria-pressed]="minGuestScore() === score"
+              (click)="selectGuestScore(score)"
+            >
+              <span class="hotel-filters__chip-mark" aria-hidden="true">
+                @if (minGuestScore() === score) {
+                  ✓
+                }
+              </span>
+              {{ guestScoreLabel(score) }}
+            </button>
+          }
+        </div>
+      </fieldset>
+    }
+
+    @if (amenities().length > 0) {
+      <fieldset class="hotel-filters__section">
+        <legend class="hotel-filters__legend">Servicios</legend>
+        <div class="hotel-filters__options">
+          @for (amenity of amenities(); track amenity.code) {
+            <label class="hotel-filters__option">
+              <input
+                type="checkbox"
+                class="hotel-filters__checkbox"
+                [checked]="isAmenitySelected(amenity.code)"
+                (change)="toggleAmenity(amenity.code, $event)"
+              />
+              <span>{{ amenityLabel(amenity) }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+    }
+  }
+</section>

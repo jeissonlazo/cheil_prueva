@@ -144,6 +144,7 @@ describe('AuthService', () => {
       expect(jwtService.signAsync).toHaveBeenCalledWith({
         sub: '11111111-1111-4111-8111-111111111111',
         role: UserRole.USER,
+        jti: expect.any(String),
       });
       expect(result.auth.user).not.toHaveProperty('passwordHash');
       expect(result.auth.user.role).toBe(UserRole.USER);
@@ -209,6 +210,7 @@ describe('AuthService', () => {
       expect(jwtService.signAsync).toHaveBeenCalledWith({
         sub: '11111111-1111-4111-8111-111111111111',
         role: UserRole.USER,
+        jti: expect.any(String),
       });
       expect(result.auth.accessToken).toBe('signed.jwt.token');
       expect(result.auth.tokenType).toBe('Bearer');
@@ -246,6 +248,7 @@ describe('AuthService', () => {
       expect(jwtService.signAsync).toHaveBeenCalledWith({
         sub: '11111111-1111-4111-8111-111111111111',
         role: UserRole.USER,
+        jti: expect.any(String),
       });
       expect(result.auth.accessToken).toBe('signed.jwt.token');
       expect(result.refreshToken).toBe('new-refresh-token');

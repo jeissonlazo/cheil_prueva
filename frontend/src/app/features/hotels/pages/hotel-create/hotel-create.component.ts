@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { toast } from '@spartan-ng/brain/sonner';
@@ -11,6 +18,7 @@ import {
   HotelFormComponent,
   type HotelFormValue,
 } from '../../components/hotel-form/hotel-form.component';
+import type { HotelAmenityCatalogEntry } from '../../models/hotel-filter-options.model';
 import { HotelsService } from '../../services/hotels.service';
 
 @Component({
@@ -38,9 +46,21 @@ import { HotelsService } from '../../services/hotels.service';
                 <p hlmAlertDescription>{{ errorMessage() }}</p>
               </div>
             }
+            @if (catalogError()) {
+              <div hlmAlert variant="destructive" class="mb-4">
+                <h2 hlmAlertTitle>No se pudieron cargar los servicios</h2>
+                <p hlmAlertDescription>{{ catalogError() }}</p>
+                <div class="mt-3">
+                  <button hlmBtn type="button" variant="outline" size="sm" (click)="retryCatalog()">
+                    Reintentar
+                  </button>
+                </div>
+              </div>
+            }
 
             <app-hotel-form
               submitLabel="Crear hotel"
+              [amenityCatalog]="amenityCatalog()"
               [submitting]="submitting()"
               (submitted)="onSubmit($event)"
               (cancelled)="onCancel()"
@@ -51,13 +71,23 @@ import { HotelsService } from '../../services/hotels.service';
     </main>
   `,
 })
-export class HotelCreateComponent {
+export class HotelCreateComponent implements OnInit {
   private readonly hotelsService = inject(HotelsService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly submitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly amenityCatalog = signal<HotelAmenityCatalogEntry[]>([]);
+  protected readonly catalogError = signal<string | null>(null);
+
+  ngOnInit(): void {
+    this.loadAmenityCatalog();
+  }
+
+  protected retryCatalog(): void {
+    this.loadAmenityCatalog();
+  }
 
   protected onSubmit(value: HotelFormValue): void {
     if (this.submitting()) {
@@ -74,8 +104,9 @@ export class HotelCreateComponent {
         address: value.address,
         city: value.city,
         country: value.country,
-        propertyType: value.propertyType,
-        amenities: value.amenities,
+        accommodationType: value.accommodationType,
+        starCategory: value.starCategory,
+        amenityCodes: value.amenityCodes,
         status: value.status,
       })
       .pipe(
@@ -97,5 +128,23 @@ export class HotelCreateComponent {
 
   protected onCancel(): void {
     void this.router.navigate(['/admin/hotels']);
+  }
+
+  private loadAmenityCatalog(): void {
+    this.catalogError.set(null);
+    this.hotelsService
+      .getAmenityCatalog()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (catalog) => {
+          this.amenityCatalog.set(catalog);
+        },
+        error: (error: unknown) => {
+          this.amenityCatalog.set([]);
+          this.catalogError.set(
+            getApiErrorMessage(error, 'No se pudieron cargar los servicios del catálogo.'),
+          );
+        },
+      });
   }
 }

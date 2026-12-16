@@ -13,7 +13,7 @@
 
     <section hlmCard>
       <div hlmCardContent class="space-y-4">
-        <app-hotel-filters (filtersChange)="onFiltersChange($event)" />
+        <app-admin-hotel-filters (filtersChange)="onFiltersChange($event)" />
 
         @if (errorMessage()) {
           <div hlmAlert variant="destructive">

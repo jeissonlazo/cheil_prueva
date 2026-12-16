@@ -21,6 +21,7 @@ import {
 } from '../../components/hotel-form/hotel-form.component';
 import { HotelPhotoManagerComponent } from '../../components/hotel-photo-manager/hotel-photo-manager.component';
 import { HotelRoomsManagerComponent } from '../../components/hotel-rooms-manager/hotel-rooms-manager.component';
+import type { HotelAmenityCatalogEntry } from '../../models/hotel-filter-options.model';
 import type { Hotel } from '../../models/hotel.model';
 import { HotelsService } from '../../services/hotels.service';
 
@@ -73,9 +74,21 @@ import { HotelsService } from '../../services/hotels.service';
                   <p hlmAlertDescription>{{ submitError() }}</p>
                 </div>
               }
+              @if (catalogError()) {
+                <div hlmAlert variant="destructive" class="mb-4">
+                  <h2 hlmAlertTitle>No se pudieron cargar los servicios</h2>
+                  <p hlmAlertDescription>{{ catalogError() }}</p>
+                  <div class="mt-3">
+                    <button hlmBtn type="button" variant="outline" size="sm" (click)="retryCatalog()">
+                      Reintentar
+                    </button>
+                  </div>
+                </div>
+              }
 
               <app-hotel-form
                 [hotel]="currentHotel"
+                [amenityCatalog]="amenityCatalog()"
                 submitLabel="Guardar cambios"
                 [submitting]="submitting()"
                 (submitted)="onSubmit($event)"
@@ -102,6 +115,8 @@ export class HotelEditComponent implements OnInit {
   private readonly hotelId = this.route.snapshot.paramMap.get('id') ?? '';
 
   protected readonly hotel = signal<Hotel | null>(null);
+  protected readonly amenityCatalog = signal<HotelAmenityCatalogEntry[]>([]);
+  protected readonly catalogError = signal<string | null>(null);
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly submitting = signal(false);
@@ -114,6 +129,11 @@ export class HotelEditComponent implements OnInit {
       return;
     }
     this.loadHotel();
+    this.loadAmenityCatalog();
+  }
+
+  protected retryCatalog(): void {
+    this.loadAmenityCatalog();
   }
 
   protected reload(): void {
@@ -141,8 +161,9 @@ export class HotelEditComponent implements OnInit {
       address: value.address,
       city: value.city,
       country: value.country,
-      propertyType: value.propertyType,
-      amenities: value.amenities,
+      accommodationType: value.accommodationType,
+      starCategory: value.starCategory,
+      amenityCodes: value.amenityCodes,
     });
 
     const request$ =
@@ -170,6 +191,23 @@ export class HotelEditComponent implements OnInit {
 
   protected onCancel(): void {
     void this.router.navigate(['/admin/hotels']);
+  }
+
+  private loadAmenityCatalog(): void {
+    this.catalogError.set(null);
+    this.hotelsService
+      .getAmenityCatalog()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (catalog) => {
+          this.amenityCatalog.set(catalog);
+        },
+        error: (error: unknown) => {
+          this.catalogError.set(
+            getApiErrorMessage(error, 'No se pudieron cargar los servicios del catálogo.'),
+          );
+        },
+      });
   }
 
   private loadHotel(): void {

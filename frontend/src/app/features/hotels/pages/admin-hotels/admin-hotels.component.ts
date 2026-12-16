@@ -9,7 +9,7 @@ import { HlmNumberedPagination } from '@spartan-ng/helm/pagination';
 import { HlmSkeletonImports } from '@spartan-ng/helm/skeleton';
 import { finalize } from 'rxjs';
 import { getApiErrorMessage } from '../../../../shared/utils/api-error.util';
-import { HotelFiltersComponent } from '../../components/hotel-filters/hotel-filters.component';
+import { AdminHotelFiltersComponent } from '../../components/hotel-filters/hotel-filters.component';
 import { HotelTableComponent } from '../../components/hotel-table/hotel-table.component';
 import type { HotelFilter, HotelFiltersValue } from '../../models/hotel-filter.model';
 import type { Hotel, HotelStatus } from '../../models/hotel.model';
@@ -25,7 +25,7 @@ import { HotelsService } from '../../services/hotels.service';
     HlmEmptyImports,
     HlmNumberedPagination,
     HlmSkeletonImports,
-    HotelFiltersComponent,
+    AdminHotelFiltersComponent,
     HotelTableComponent,
   ],
   templateUrl: './admin-hotels.component.html',

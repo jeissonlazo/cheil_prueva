@@ -13,10 +13,11 @@ import { HlmInputImports } from '@spartan-ng/helm/input';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
 import { HlmSpinnerImports } from '@spartan-ng/helm/spinner';
 import { HlmTextareaImports } from '@spartan-ng/helm/textarea';
+import type { HotelAmenityCatalogEntry } from '../../models/hotel-filter-options.model';
 import {
-  HOTEL_PROPERTY_TYPE_OPTIONS,
+  HOTEL_ACCOMMODATION_TYPE_OPTIONS,
   type Hotel,
-  type HotelPropertyType,
+  type HotelAccommodationType,
   type HotelStatus,
 } from '../../models/hotel.model';
 
@@ -31,10 +32,24 @@ export interface HotelFormValue {
   address: string;
   city: string;
   country: string;
-  propertyType: HotelPropertyType;
-  amenities: string[];
+  accommodationType: HotelAccommodationType;
+  starCategory: number | null;
+  amenityCodes: string[];
   status: HotelStatus;
 }
+
+interface StarCategoryOption {
+  value: string;
+  label: string;
+}
+
+const STAR_CATEGORY_OPTIONS: ReadonlyArray<StarCategoryOption> = [
+  { value: '', label: 'Sin categoría' },
+  ...[5, 4, 3, 2, 1].map((value) => ({
+    value: String(value),
+    label: `${value} estrellas`,
+  })),
+];
 
 @Component({
   selector: 'app-hotel-form',
@@ -55,13 +70,15 @@ export class HotelFormComponent implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly hotel = input<Hotel | null>(null);
+  readonly amenityCatalog = input<HotelAmenityCatalogEntry[]>([]);
   readonly submitting = input(false);
   readonly submitLabel = input('Guardar hotel');
 
   readonly submitted = output<HotelFormValue>();
   readonly cancelled = output<void>();
 
-  protected readonly propertyTypeOptions = HOTEL_PROPERTY_TYPE_OPTIONS;
+  protected readonly accommodationTypeOptions = HOTEL_ACCOMMODATION_TYPE_OPTIONS;
+  protected readonly starCategoryOptions = STAR_CATEGORY_OPTIONS;
 
   protected readonly form = this.fb.group({
     name: ['', [Validators.required, notBlankValidator, Validators.maxLength(150)]],
@@ -69,8 +86,9 @@ export class HotelFormComponent implements OnInit {
     address: ['', [Validators.required, notBlankValidator, Validators.maxLength(250)]],
     city: ['', [Validators.required, notBlankValidator, Validators.maxLength(100)]],
     country: ['', [Validators.required, notBlankValidator, Validators.maxLength(100)]],
-    propertyType: this.fb.control<HotelPropertyType>('HOTEL', Validators.required),
-    amenities: ['', [Validators.maxLength(1000)]],
+    accommodationType: this.fb.control<HotelAccommodationType>('HOTEL', Validators.required),
+    starCategory: [''],
+    amenityCodes: this.fb.control<string[]>([]),
     status: this.fb.control<HotelStatus>('ACTIVE', Validators.required),
   });
 
@@ -86,10 +104,27 @@ export class HotelFormComponent implements OnInit {
       address: hotel.address,
       city: hotel.city,
       country: hotel.country,
-      propertyType: hotel.propertyType,
-      amenities: hotel.amenities.join(', '),
+      accommodationType: hotel.accommodationType,
+      starCategory: hotel.starCategory === null ? '' : String(hotel.starCategory),
+      amenityCodes: [...hotel.amenityCodes],
       status: hotel.status,
     });
+  }
+
+  protected isAmenitySelected(code: string): boolean {
+    return this.form.controls.amenityCodes.value.includes(code);
+  }
+
+  protected toggleAmenity(code: string, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    const current = this.form.controls.amenityCodes.value;
+    this.form.controls.amenityCodes.setValue(
+      checked
+        ? current.includes(code)
+          ? current
+          : [...current, code]
+        : current.filter((value) => value !== code),
+    );
   }
 
   protected onSubmit(): void {
@@ -104,10 +139,8 @@ export class HotelFormComponent implements OnInit {
 
     const value = this.form.getRawValue();
     const description = value.description.trim();
-    const amenities = value.amenities
-      .split(',')
-      .map((amenity) => amenity.trim())
-      .filter((amenity) => amenity.length > 0);
+    const starCategory =
+      value.starCategory === '' ? null : Number(value.starCategory);
 
     this.submitted.emit({
       name: value.name.trim(),
@@ -115,8 +148,9 @@ export class HotelFormComponent implements OnInit {
       address: value.address.trim(),
       city: value.city.trim(),
       country: value.country.trim(),
-      propertyType: value.propertyType,
-      amenities,
+      accommodationType: value.accommodationType,
+      starCategory,
+      amenityCodes: [...value.amenityCodes],
       status: value.status,
     });
   }

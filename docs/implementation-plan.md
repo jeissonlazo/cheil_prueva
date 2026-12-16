@@ -230,6 +230,12 @@ frontend/src/app/
 > - `HotelQueryDto` añade `minRating`, `maxRating` (1–5) y `sortBy=rating`; el índice `(status, rating_avg)` se añadió en `20261215240000_hotel_rating_index`.
 > - El seed crea 10 reseñas demo con las cuentas `admin@nts.local` y `user@nts.local` y recalcula los agregados.
 
+> **Actualización Fase 7 (implementada):**
+> - Migración `20261215250000_phase7_advanced_filters`: el enum `HotelPropertyType` pasa a `HotelAccommodationType` y la columna `property_type` a `accommodation_type` conservando datos e índice; se añade `Hotel.starCategory` (`Int?`, CHECK 1–5) con índice `(status, star_category)`.
+> - Nuevo catálogo `Amenity` (`id`, `code` único, `name`, `isFilterable`) y relación `HotelAmenity` (`hotelId`, `amenityId`, `sortOrder`; PK compuesta, FK en cascada e índice por `amenityId`). La migración conserva todas las etiquetas históricas de `Hotel.amenities`: inserta los cinco servicios iniciales filtrables, mapea etiquetas conocidas a códigos estables y las desconocidas a `LEGACY_<hash>` no filtrables; verifica catálogo y relaciones antes de eliminar la columna antigua.
+> - El seed es idempotente: 15 servicios de catálogo (cinco filtrables), 48 relaciones, categorías `5/4/3/2` y nulas, y precios reales variados por hotel. Repetir el seed mantiene los conteos y no elimina relaciones ajenas.
+> - `propertyType`, `minRating` y `maxRating` se conservan como contrato legado; el modelo Prisma usa `accommodationType`. El detalle de la API y de la UI está en `frontend/README.md`.
+
 ### 6.2 Propuesta de `schema.prisma`
 
 ```prisma
@@ -473,15 +479,15 @@ Público `GET /api/v1/hotels`:
 > - `GET /api/v1/hotels` acepta `search`, `city` (coincidencia parcial insensible a mayúsculas), `sortBy` (`name`, `city`, `createdAt`), `sortOrder` (`asc`, `desc`), `page` y `limit` (máximo 50). Por defecto: `sortBy=name`, `sortOrder=asc`, con desempate por `id`.
 > - `status` solo lo usa el ADMIN en la API; sin token el backend siempre restringe a `ACTIVE`. El catálogo público envía además `status=ACTIVE` para que una sesión ADMIN tampoco muestre inactivos.
 > - Nuevo endpoint público `GET /api/v1/hotels/cities`: ciudades distintas de hoteles activos, ordenadas.
-> - En Fase 5 no se implementaron `minRating`, `maxRating`, `sortBy=rating` ni filtro por precio. El filtro/orden por calificación se incorporó en Fase 6 (ver nota siguiente); el filtro por precio sigue fuera de alcance.
+> - En Fase 5 no se implementaron `minRating`, `maxRating`, `sortBy=rating` ni filtro por precio. El filtro/orden por calificación se incorporó en Fase 6 y el filtro por precio en Fase 7 (ver notas siguientes).
 > - Los endpoints administrativos siguen bajo `/api/v1/hotels` (no existe el prefijo `/api/v1/admin/...`).
 
 > **Actualización búsqueda avanzada (implementada):**
 > - `GET /api/v1/hotels` añade `destination` (nombre o ciudad, parcial e insensible a mayúsculas), `propertyType`, `checkIn`, `checkOut`, `adults` (1–50), `children` (0–50) y `rooms` (1–50). `checkIn` y `checkOut` deben enviarse juntos; el filtro de disponibilidad solo se aplica si ambos están presentes. Sin fechas, la ocupación no filtra.
 > - El filtro de disponibilidad se calcula sobre todos los hoteles candidatos antes de paginar, para que `totalItems` y `totalPages` sean correctos. No se hace una consulta por hotel para obtener la portada.
 > - `GET /api/v1/hotels/:id/availability` acepta `rooms` (default 1) y la respuesta incluye `rooms`. Regla v1: capacidad por habitación `ceil(guests / rooms)` y `rooms` unidades disponibles de un mismo tipo; no se combinan tipos.
-> - La experiencia pública envía por defecto `propertyType=HOTEL`; `/hotels` sin fechas muestra todos los hoteles `HOTEL` activos. El campo Destino se apoya en las ciudades activas de `/hotels/cities` y también acepta el nombre de un hotel.
-> - En la actualización de búsqueda seguían fuera de alcance los filtros por precio y calificación, las reseñas y la comparación de precios/opiniones; el texto de portada se ajustó a las capacidades reales. Las reseñas y el filtro/orden por calificación se implementaron después en Fase 6.
+> - La portada sigue enviando por defecto `propertyType=HOTEL`; desde la Fase 7 el catálogo `/hotels` sin tipo no preselecciona ninguno y muestra todos los alojamientos activos, mientras la URL legada con `propertyType` se sigue interpretando. El campo Destino se apoya en las ciudades activas de `/hotels/cities` y también acepta el nombre de un hotel.
+> - En la actualización de búsqueda seguían fuera de alcance los filtros por precio y calificación, las reseñas y la comparación de precios/opiniones; el texto de portada se ajustó a las capacidades reales. Las reseñas y el filtro/orden por calificación se implementaron en Fase 6 y los filtros de precio, categoría, servicios y puntuación en Fase 7.
 
 > **Actualización tarjeta pública (implementada):**
 > - La respuesta de hotel añade `amenities` (texto), `priceFrom` (número o `null`) y `currency` (código ISO o `null`). `priceFrom` es el menor `basePrice` entre los tipos `ACTIVE` del hotel; no depende de las fechas de la búsqueda.
@@ -494,6 +500,13 @@ Público `GET /api/v1/hotels`:
 > - `GET /api/v1/hotels/:hotelId/reviews/me` (autenticado): reseña propia o respuesta vacía si no existe. `DELETE /api/v1/hotels/:hotelId/reviews/me`: 204, solo la propia, recalcula agregados; 404 si no existe.
 > - `GET /api/v1/hotels` añade `minRating`/`maxRating` (1–5, decimales permitidos), `minRating <= maxRating` (si no, 400) y `sortBy=rating` con `NULLS LAST`; los hoteles sin reseñas se excluyen con filtros de rating y quedan al final al ordenar.
 > - DTOs de hoteles no aceptan `ratingAvg` ni `reviewCount` (400 por `forbidNonWhitelisted`). Reseñas demo en seed y UI descrita en `frontend/README.md`.
+
+> **Actualización Fase 7 (implementada):**
+> - `GET /api/v1/hotels` añade `minPrice`, `maxPrice` (≥ 0, `minPrice <= maxPrice`), `minStarCategory` (entero 1–5), `minGuestScore` (0–10), `amenities` (repetición o códigos separados por coma) y `accommodationTypes` (repetición o separados por coma). Conserva todos los filtros y parámetros previos.
+> - Semántica: precio = al menos un tipo `ACTIVE` en rango inclusivo; `minStarCategory` excluye nulos; `minGuestScore` exige `ratingAvg >= minGuestScore / 2` y excluye nulos, combinándose con `minRating`/`maxRating`; servicios = AND de todos los códigos y solo los cinco filtrables; tipos = OR y se une al alias `propertyType`. Todo se resuelve en PostgreSQL antes de paginar y de aplicar disponibilidad, sin duplicar hoteles.
+> - Nuevos endpoints: `GET /api/v1/hotels/filter-options` (público; precio mínimo/máximo real de tipos activos de hoteles activos, servicios filtrables, tipos, categorías y umbrales de puntuación) y `GET /api/v1/hotels/amenity-catalog` (ADMIN; catálogo completo con `isFilterable`).
+> - `Hotel.amenities` deja de ser un arreglo de textos; la respuesta de hotel mantiene `amenities` con nombres y añade `amenityCodes`, `accommodationType`, `propertyType` legado y `starCategory`. Los DTO de creación/actualización aceptan `amenityCodes` o `amenities` legado y `accommodationType` o `propertyType` (si difieren, 400).
+> - Seed y pruebas: cinco servicios filtrables y diez heredados, 48 relaciones, categorías/precios variados; 9 E2E específicos de filtros contra PostgreSQL. UI y limitaciones en `frontend/README.md`.
 
 ### 7.4 Ejemplos de respuesta
 
@@ -742,6 +755,7 @@ Estimaciones orientativas para un desarrollador; son ajustables y dependen de la
 | 8 | Alcance de precios en disponibilidad | `basePrice` + `currency` se muestran en tipos de habitación; no hay cálculo de total por noches. |
 | 9 | Generación de tipos TypeScript desde OpenAPI | Recomendado como script (`openapi-typescript`); fallback manual sincronizado en `core/models`. |
 | 10 | Creación/moderación de reseñas | Creación/edición/eliminación de la reseña propia implementada en Fase 6; la moderación de reseñas ajenas por ADMIN sigue fuera de alcance. El borrado de usuario es en cascada y no hay endpoint de baja de usuario; si se añade, debe recalcular los agregados de los hoteles afectados. |
+| 11 | Moneda del filtro de precio | Fase 7 compara el `basePrice` numérico de tipos activos y la UI lo presenta en COP; no hay conversión si se crea un tipo en otra moneda. Confirmar si una siguiente iteración debe restringir el filtro a COP o convertir divisas. |
 
 ## 14. Próximos pasos inmediatos
 

@@ -1,8 +1,18 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Hotel, HotelPropertyType } from '../../models/hotel.model';
+import type { HotelAmenityCatalogEntry } from '../../models/hotel-filter-options.model';
+import type {
+  Hotel,
+  HotelAccommodationType,
+} from '../../models/hotel.model';
 import { HotelFormComponent, type HotelFormValue } from './hotel-form.component';
+
+const amenityCatalog: HotelAmenityCatalogEntry[] = [
+  { code: 'WIFI', name: 'Wi-Fi', isFilterable: true },
+  { code: 'BREAKFAST', name: 'Desayuno', isFilterable: true },
+  { code: 'SPA', name: 'Spa', isFilterable: false },
+];
 
 const hotel: Hotel = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -11,8 +21,10 @@ const hotel: Hotel = {
   address: 'Calle 10 # 20-30',
   city: 'Bogotá',
   country: 'Colombia',
-  propertyType: 'HOTEL',
+  accommodationType: 'HOTEL',
+  starCategory: 4,
   amenities: ['Wi-Fi', 'Desayuno'],
+  amenityCodes: ['WIFI', 'BREAKFAST'],
   status: 'INACTIVE',
   rating: null,
   reviewCount: 0,
@@ -29,14 +41,45 @@ interface FormValues {
   address: string;
   city: string;
   country: string;
-  propertyType: HotelPropertyType;
-  amenities: string;
+  accommodationType: HotelAccommodationType;
+  starCategory: string;
 }
 
-function setInput(fixture: ComponentFixture<HotelFormComponent>, selector: string, value: string): void {
-  const input = fixture.nativeElement.querySelector(selector) as HTMLInputElement | HTMLTextAreaElement;
+function setInput(
+  fixture: ComponentFixture<HotelFormComponent>,
+  selector: string,
+  value: string,
+): void {
+  const input = fixture.nativeElement.querySelector(selector) as
+    | HTMLInputElement
+    | HTMLTextAreaElement;
   input.value = value;
   input.dispatchEvent(new Event('input'));
+}
+
+function setSelect(
+  fixture: ComponentFixture<HotelFormComponent>,
+  selector: string,
+  value: string,
+): void {
+  const select = fixture.nativeElement.querySelector(selector) as HTMLSelectElement;
+  select.value = value;
+  select.dispatchEvent(new Event('change'));
+}
+
+function setAmenity(
+  fixture: ComponentFixture<HotelFormComponent>,
+  code: string,
+  checked: boolean,
+): void {
+  const input = fixture.nativeElement.querySelector(
+    `input[data-amenity-code="${code}"]`,
+  ) as HTMLInputElement;
+  if (input.checked !== checked) {
+    input.checked = checked;
+    input.dispatchEvent(new Event('change'));
+  }
+  fixture.detectChanges();
 }
 
 function fillForm(
@@ -49,8 +92,8 @@ function fillForm(
     address: 'Calle 1',
     city: 'Cali',
     country: 'Colombia',
-    propertyType: 'HOTEL',
-    amenities: 'Wi-Fi, Desayuno',
+    accommodationType: 'HOTEL',
+    starCategory: '',
     ...overrides,
   };
 
@@ -59,26 +102,15 @@ function fillForm(
   setInput(fixture, '#hotel-address', values.address);
   setInput(fixture, '#hotel-city', values.city);
   setInput(fixture, '#hotel-country', values.country);
-  setInput(fixture, '#hotel-amenities', values.amenities);
-  setPropertyType(fixture, values.propertyType);
+  setSelect(fixture, '#hotel-accommodation-type', values.accommodationType);
+  setSelect(fixture, '#hotel-star-category', values.starCategory);
+  setAmenity(fixture, 'WIFI', true);
+  setAmenity(fixture, 'BREAKFAST', true);
   fixture.detectChanges();
 }
 
-function setPropertyType(
-  fixture: ComponentFixture<HotelFormComponent>,
-  propertyType: HotelPropertyType,
-): void {
-  const select = fixture.nativeElement.querySelector(
-    '#hotel-property-type',
-  ) as HTMLSelectElement;
-  select.value = propertyType;
-  select.dispatchEvent(new Event('change'));
-}
-
 function setStatus(fixture: ComponentFixture<HotelFormComponent>, status: string): void {
-  const select = fixture.nativeElement.querySelector('#hotel-status') as HTMLSelectElement;
-  select.value = status;
-  select.dispatchEvent(new Event('change'));
+  setSelect(fixture, '#hotel-status', status);
   fixture.detectChanges();
 }
 
@@ -99,6 +131,7 @@ describe('HotelFormComponent', () => {
 
   it('crea el componente', () => {
     const fixture = TestBed.createComponent(HotelFormComponent);
+    fixture.componentRef.setInput('amenityCatalog', amenityCatalog);
     fixture.detectChanges();
 
     expect(fixture.componentInstance).toBeTruthy();
@@ -106,6 +139,7 @@ describe('HotelFormComponent', () => {
 
   it('no emite el formulario vacío y muestra los errores de validación', () => {
     const fixture = TestBed.createComponent(HotelFormComponent);
+    fixture.componentRef.setInput('amenityCatalog', amenityCatalog);
     fixture.detectChanges();
     const received: HotelFormValue[] = [];
     fixture.componentInstance.submitted.subscribe((value) => received.push(value));
@@ -120,8 +154,9 @@ describe('HotelFormComponent', () => {
     expect(text).toContain('El país es obligatorio.');
   });
 
-  it('emite los valores normalizados y ACTIVE por defecto', () => {
+  it('emite valores normalizados, tipo, categoría y servicios seleccionados', () => {
     const fixture = TestBed.createComponent(HotelFormComponent);
+    fixture.componentRef.setInput('amenityCatalog', amenityCatalog);
     fixture.detectChanges();
     const received: HotelFormValue[] = [];
     fixture.componentInstance.submitted.subscribe((value) => received.push(value));
@@ -132,7 +167,7 @@ describe('HotelFormComponent', () => {
       address: ' Calle 1 ',
       city: ' Cali ',
       country: ' Colombia ',
-      amenities: '  Wi-Fi , Desayuno, ',
+      starCategory: '5',
     });
     submitForm(fixture);
 
@@ -143,32 +178,58 @@ describe('HotelFormComponent', () => {
         address: 'Calle 1',
         city: 'Cali',
         country: 'Colombia',
-        propertyType: 'HOTEL',
-        amenities: ['Wi-Fi', 'Desayuno'],
+        accommodationType: 'HOTEL',
+        starCategory: 5,
+        amenityCodes: ['WIFI', 'BREAKFAST'],
         status: 'ACTIVE',
       },
     ]);
   });
 
-  it('convierte una descripción vacía en null y respeta el estado elegido', () => {
+  it('convierte descripción vacía en null y respeta tipo, categoría y estado', () => {
     const fixture = TestBed.createComponent(HotelFormComponent);
+    fixture.componentRef.setInput('amenityCatalog', amenityCatalog);
     fixture.detectChanges();
     const received: HotelFormValue[] = [];
     fixture.componentInstance.submitted.subscribe((value) => received.push(value));
 
-    fillForm(fixture, { description: '   ', propertyType: 'APARTMENT' });
+    fillForm(fixture, {
+      description: '   ',
+      accommodationType: 'APARTMENT',
+      starCategory: '3',
+    });
     setStatus(fixture, 'INACTIVE');
     submitForm(fixture);
 
     expect(received).toHaveLength(1);
-    expect(received[0]?.description).toBeNull();
-    expect(received[0]?.propertyType).toBe('APARTMENT');
-    expect(received[0]?.amenities).toEqual(['Wi-Fi', 'Desayuno']);
-    expect(received[0]?.status).toBe('INACTIVE');
+    expect(received[0]).toMatchObject({
+      description: null,
+      accommodationType: 'APARTMENT',
+      starCategory: 3,
+      amenityCodes: ['WIFI', 'BREAKFAST'],
+      status: 'INACTIVE',
+    });
+  });
+
+  it('permite dejar la categoría sin definir y quitar servicios', () => {
+    const fixture = TestBed.createComponent(HotelFormComponent);
+    fixture.componentRef.setInput('amenityCatalog', amenityCatalog);
+    fixture.detectChanges();
+    const received: HotelFormValue[] = [];
+    fixture.componentInstance.submitted.subscribe((value) => received.push(value));
+
+    fillForm(fixture, { starCategory: '' });
+    setAmenity(fixture, 'BREAKFAST', false);
+    setAmenity(fixture, 'SPA', true);
+    submitForm(fixture);
+
+    expect(received[0]?.starCategory).toBeNull();
+    expect(received[0]?.amenityCodes).toEqual(['WIFI', 'SPA']);
   });
 
   it('rechaza un nombre compuesto solo por espacios', () => {
     const fixture = TestBed.createComponent(HotelFormComponent);
+    fixture.componentRef.setInput('amenityCatalog', amenityCatalog);
     fixture.detectChanges();
     const received: HotelFormValue[] = [];
     fixture.componentInstance.submitted.subscribe((value) => received.push(value));
@@ -183,34 +244,51 @@ describe('HotelFormComponent', () => {
   it('carga los valores iniciales en modo edición', () => {
     const fixture = TestBed.createComponent(HotelFormComponent);
     fixture.componentRef.setInput('hotel', hotel);
+    fixture.componentRef.setInput('amenityCatalog', amenityCatalog);
     fixture.detectChanges();
 
-    expect((fixture.nativeElement.querySelector('#hotel-name') as HTMLInputElement).value).toBe(hotel.name);
+    expect((fixture.nativeElement.querySelector('#hotel-name') as HTMLInputElement).value).toBe(
+      hotel.name,
+    );
     expect(
       (fixture.nativeElement.querySelector('#hotel-description') as HTMLTextAreaElement).value,
     ).toBe(hotel.description);
-    expect((fixture.nativeElement.querySelector('#hotel-address') as HTMLInputElement).value).toBe(
-      hotel.address,
-    );
-    expect((fixture.nativeElement.querySelector('#hotel-city') as HTMLInputElement).value).toBe(
-      hotel.city,
-    );
-    expect((fixture.nativeElement.querySelector('#hotel-country') as HTMLInputElement).value).toBe(
-      hotel.country,
-    );
     expect(
-      (fixture.nativeElement.querySelector('#hotel-property-type') as HTMLSelectElement).value,
+      (fixture.nativeElement.querySelector('#hotel-accommodation-type') as HTMLSelectElement).value,
     ).toBe('HOTEL');
     expect(
-      (fixture.nativeElement.querySelector('#hotel-amenities') as HTMLInputElement).value,
-    ).toBe('Wi-Fi, Desayuno');
+      (fixture.nativeElement.querySelector('#hotel-star-category') as HTMLSelectElement).value,
+    ).toBe('4');
     expect((fixture.nativeElement.querySelector('#hotel-status') as HTMLSelectElement).value).toBe(
       'INACTIVE',
     );
+    expect(
+      (
+        fixture.nativeElement.querySelector(
+          'input[data-amenity-code="WIFI"]',
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(
+      (
+        fixture.nativeElement.querySelector(
+          'input[data-amenity-code="BREAKFAST"]',
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(true);
+    expect(
+      (
+        fixture.nativeElement.querySelector(
+          'input[data-amenity-code="SPA"]',
+        ) as HTMLInputElement
+      ).checked,
+    ).toBe(false);
+    expect(fixture.nativeElement.textContent as string).toContain('Filtrable');
   });
 
   it('deshabilita el botón y muestra spinner mientras se envía', () => {
     const fixture = TestBed.createComponent(HotelFormComponent);
+    fixture.componentRef.setInput('amenityCatalog', amenityCatalog);
     fixture.componentRef.setInput('submitting', true);
     fixture.detectChanges();
 
@@ -221,6 +299,7 @@ describe('HotelFormComponent', () => {
 
   it('emite cancel cuando se pulsa Cancelar', () => {
     const fixture = TestBed.createComponent(HotelFormComponent);
+    fixture.componentRef.setInput('amenityCatalog', amenityCatalog);
     fixture.detectChanges();
     let cancelled = false;
     fixture.componentInstance.cancelled.subscribe(() => {

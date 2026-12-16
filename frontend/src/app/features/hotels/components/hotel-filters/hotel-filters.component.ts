@@ -10,7 +10,7 @@ import type { HotelFiltersValue } from '../../models/hotel-filter.model';
 import type { HotelStatus } from '../../models/hotel.model';
 
 @Component({
-  selector: 'app-hotel-filters',
+  selector: 'app-admin-hotel-filters',
   imports: [
     ReactiveFormsModule,
     HlmButtonImports,
@@ -45,7 +45,7 @@ import type { HotelStatus } from '../../models/hotel.model';
     </div>
   `,
 })
-export class HotelFiltersComponent {
+export class AdminHotelFiltersComponent {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly searchControl = new FormControl('', { nonNullable: true });

@@ -62,6 +62,14 @@ describe('rutas principales', () => {
                 pagination: { page: 1, limit: 6, totalItems: 0, totalPages: 0 },
               }),
             listCities: () => of([]),
+            getFilterOptions: () =>
+              of({
+                priceRange: { minPrice: 100000, maxPrice: 500000 },
+                amenities: [],
+                accommodationTypes: ['HOTEL'],
+                starCategories: [5, 4, 3],
+                guestScoreThresholds: [7, 8, 9],
+              }),
           },
         },
       ],

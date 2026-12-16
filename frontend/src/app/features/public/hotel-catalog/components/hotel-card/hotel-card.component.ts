@@ -20,7 +20,7 @@ import { HlmButtonImports } from '@spartan-ng/helm/button';
 import { FavoritesService } from '../../../../../core/favorites/favorites.service';
 import { HotelRatingComponent } from '../../../../hotels/components/hotel-rating/hotel-rating.component';
 import {
-  HOTEL_PROPERTY_TYPE_OPTIONS,
+  HOTEL_ACCOMMODATION_TYPE_OPTIONS,
   type Hotel,
 } from '../../../../hotels/models/hotel.model';
 
@@ -91,8 +91,9 @@ export class HotelCardComponent {
 
   protected readonly propertyTypeLabel = computed(
     () =>
-      HOTEL_PROPERTY_TYPE_OPTIONS.find((option) => option.value === this.hotel().propertyType)
-        ?.label ?? this.hotel().propertyType,
+      HOTEL_ACCOMMODATION_TYPE_OPTIONS.find(
+        (option) => option.value === this.hotel().accommodationType,
+      )?.label ?? this.hotel().accommodationType,
   );
 
   protected readonly favorite = computed(() =>

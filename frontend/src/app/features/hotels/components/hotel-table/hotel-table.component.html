@@ -24,7 +24,12 @@
             <div>{{ hotel.address }}</div>
             <div class="text-muted-foreground text-xs">{{ hotel.city }}, {{ hotel.country }}</div>
           </td>
-          <td hlmTd>{{ hotelPropertyTypeLabel(hotel.propertyType) }}</td>
+          <td hlmTd>
+            <div>{{ hotelAccommodationTypeLabel(hotel.accommodationType) }}</div>
+            <div class="text-muted-foreground text-xs">
+              {{ hotel.starCategory ? hotel.starCategory + ' estrellas' : 'Sin categoría' }}
+            </div>
+          </td>
           <td hlmTd>
             <app-hotel-status-badge [status]="hotel.status" />
           </td>

@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HlmAlertImports } from '@spartan-ng/helm/alert';
 import { HlmButtonImports } from '@spartan-ng/helm/button';
+import { HlmDialogImports } from '@spartan-ng/helm/dialog';
 import { HlmEmptyImports } from '@spartan-ng/helm/empty';
 import { HlmFieldImports } from '@spartan-ng/helm/field';
 import { HlmNativeSelectImports } from '@spartan-ng/helm/native-select';
@@ -20,17 +21,19 @@ import { getApiErrorMessage } from '../../../../../shared/utils/api-error.util';
 import type { Hotel } from '../../../../hotels/models/hotel.model';
 import { HotelsService } from '../../../../hotels/services/hotels.service';
 import { HotelCardComponent } from '../../components/hotel-card/hotel-card.component';
+import {
+  HotelFiltersComponent,
+} from '../../components/hotel-filters/hotel-filters.component';
 import { HotelSearchBarComponent } from '../../components/hotel-search-bar/hotel-search-bar.component';
 import {
   DEFAULT_HOTEL_CATALOG_FILTERS,
   HOTEL_CATALOG_SORT_OPTIONS,
-  HOTEL_RATING_FILTER_OPTIONS,
   isHotelCatalogSort,
   parseHotelCatalogFilters,
-  parseHotelRatingFilterValue,
   toHotelCatalogQueryParams,
   toHotelDetailQueryParams,
   toHotelFilter,
+  type HotelAdvancedFiltersValue,
   type HotelCatalogFiltersValue,
   type HotelCatalogSort,
   type HotelSearchCriteria,
@@ -41,11 +44,13 @@ import {
   imports: [
     HlmAlertImports,
     HlmButtonImports,
+    HlmDialogImports,
     HlmEmptyImports,
     HlmFieldImports,
     HlmNativeSelectImports,
     HlmSkeletonImports,
     HotelSearchBarComponent,
+    HotelFiltersComponent,
     HotelCardComponent,
   ],
   templateUrl: './hotel-catalog.component.html',
@@ -60,7 +65,6 @@ export class HotelCatalogComponent implements OnInit {
   protected readonly pageSize = 9;
   protected readonly skeletonCards = [1, 2, 3, 4, 5, 6, 7, 8, 9];
   protected readonly sortOptions = HOTEL_CATALOG_SORT_OPTIONS;
-  protected readonly ratingFilterOptions = HOTEL_RATING_FILTER_OPTIONS;
 
   protected readonly filters = signal<HotelCatalogFiltersValue>({
     ...DEFAULT_HOTEL_CATALOG_FILTERS,
@@ -72,21 +76,62 @@ export class HotelCatalogComponent implements OnInit {
   protected readonly page = signal(1);
   protected readonly loading = signal(true);
   protected readonly errorMessage = signal<string | null>(null);
+  protected readonly filtersOpen = signal(false);
+
+  private readonly mobileQuery =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 1023px)')
+      : null;
+  protected readonly isMobile = signal(this.mobileQuery?.matches ?? false);
 
   protected readonly detailQueryParams = computed(() =>
     toHotelDetailQueryParams(this.filters()),
   );
 
+  protected readonly searchBarCriteria = computed<HotelSearchCriteria>(() => {
+    const filters = this.filters();
+    return {
+      destination: filters.destination,
+      propertyType: filters.accommodationTypes[0] ?? 'HOTEL',
+      checkIn: filters.checkIn,
+      checkOut: filters.checkOut,
+      adults: filters.adults,
+      children: filters.children,
+      rooms: filters.rooms,
+    };
+  });
+
+  protected readonly activeFilterCount = computed(() => {
+    const filters = this.filters();
+    return (
+      filters.accommodationTypes.length +
+      filters.amenities.length +
+      (filters.minPrice !== null || filters.maxPrice !== null ? 1 : 0) +
+      (filters.minStarCategory !== null ? 1 : 0) +
+      (filters.minGuestScore !== null ? 1 : 0) +
+      (filters.minRating !== null || filters.maxRating !== null ? 1 : 0)
+    );
+  });
+
   private requestSequence = 0;
+
+  constructor() {
+    const query = this.mobileQuery;
+    if (query) {
+      const onMediaChange = (event: MediaQueryListEvent): void => {
+        this.isMobile.set(event.matches);
+        if (!event.matches) {
+          this.filtersOpen.set(false);
+        }
+      };
+      query.addEventListener('change', onMediaChange);
+      this.destroyRef.onDestroy(() => query.removeEventListener('change', onMediaChange));
+    }
+  }
 
   ngOnInit(): void {
     const parsed = parseHotelCatalogFilters(this.route.snapshot.queryParamMap);
-    this.filters.set({
-      ...parsed.criteria,
-      sort: parsed.sort,
-      minRating: parsed.minRating,
-      maxRating: parsed.maxRating,
-    });
+    this.filters.set(parsed);
     this.page.set(this.parsePage(this.route.snapshot.queryParamMap.get('page')));
 
     this.loadCities();
@@ -96,14 +141,29 @@ export class HotelCatalogComponent implements OnInit {
   protected onSearch(criteria: HotelSearchCriteria): void {
     const current = this.filters();
     this.filters.set({
-      ...criteria,
-      sort: current.sort,
-      minRating: current.minRating,
-      maxRating: current.maxRating,
+      ...current,
+      destination: criteria.destination,
+      checkIn: criteria.checkIn,
+      checkOut: criteria.checkOut,
+      adults: criteria.adults,
+      children: criteria.children,
+      rooms: criteria.rooms,
     });
-    this.page.set(1);
-    this.updateUrl();
-    this.loadHotels();
+    this.applyAndReload();
+  }
+
+  protected onFiltersChange(filters: HotelAdvancedFiltersValue): void {
+    this.filters.set({ ...this.filters(), ...filters });
+    this.applyAndReload();
+  }
+
+  /** Limpia todos los criterios del catálogo, preserva el orden y vuelve a página 1. */
+  protected onFiltersReset(): void {
+    this.filters.set({
+      ...DEFAULT_HOTEL_CATALOG_FILTERS,
+      sort: this.filters().sort,
+    });
+    this.applyAndReload();
   }
 
   protected onSortChange(value: string | null | undefined): void {
@@ -112,41 +172,7 @@ export class HotelCatalogComponent implements OnInit {
     }
 
     this.filters.set({ ...this.filters(), sort: value });
-    this.page.set(1);
-    this.updateUrl();
-    this.loadHotels();
-  }
-
-  protected onMinRatingChange(value: string | null | undefined): void {
-    const minRating = parseHotelRatingFilterValue(value);
-    const current = this.filters();
-    const maxRating =
-      minRating !== null && current.maxRating !== null && current.maxRating < minRating
-        ? null
-        : current.maxRating;
-
-    this.filters.set({ ...current, minRating, maxRating });
-    this.page.set(1);
-    this.updateUrl();
-    this.loadHotels();
-  }
-
-  protected onMaxRatingChange(value: string | null | undefined): void {
-    const maxRating = parseHotelRatingFilterValue(value);
-    const current = this.filters();
-    const minRating =
-      maxRating !== null && current.minRating !== null && current.minRating > maxRating
-        ? null
-        : current.minRating;
-
-    this.filters.set({ ...current, minRating, maxRating });
-    this.page.set(1);
-    this.updateUrl();
-    this.loadHotels();
-  }
-
-  protected toRatingSelectValue(value: number | null): string {
-    return value === null ? '' : String(value);
+    this.applyAndReload();
   }
 
   protected onPageChange(page: number): void {
@@ -159,7 +185,17 @@ export class HotelCatalogComponent implements OnInit {
     this.loadHotels();
   }
 
+  protected openFilters(): void {
+    this.filtersOpen.set(true);
+  }
+
   protected reload(): void {
+    this.loadHotels();
+  }
+
+  private applyAndReload(): void {
+    this.page.set(1);
+    this.updateUrl();
     this.loadHotels();
   }
 

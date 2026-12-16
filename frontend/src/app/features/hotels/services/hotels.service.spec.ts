@@ -14,8 +14,10 @@ const hotel: Hotel = {
   address: 'Calle 10 # 20-30',
   city: 'Bogotá',
   country: 'Colombia',
-  propertyType: 'HOTEL',
+  accommodationType: 'HOTEL',
+  starCategory: 4,
   amenities: [],
+  amenityCodes: [],
   status: 'ACTIVE',
   rating: null,
   reviewCount: 0,
@@ -111,6 +113,50 @@ describe('HotelsService', () => {
     expect(request.request.params.get('sortBy')).toBe('rating');
     expect(request.request.params.get('sortOrder')).toBe('desc');
     request.flush(paginated);
+  });
+
+  it('envía tipos múltiples, precio, categoría, puntuación y servicios', () => {
+    service
+      .list({
+        accommodationTypes: ['HOTEL', 'RESORT'],
+        minPrice: 100000,
+        maxPrice: 500000,
+        minStarCategory: 4,
+        minGuestScore: 8.5,
+        amenities: ['WIFI', 'POOL'],
+      })
+      .subscribe();
+
+    const request = httpMock.expectOne((req) => req.url === `${environment.apiUrl}/hotels`);
+    expect(request.request.params.getAll('accommodationTypes')).toEqual(['HOTEL', 'RESORT']);
+    expect(request.request.params.get('minPrice')).toBe('100000');
+    expect(request.request.params.get('maxPrice')).toBe('500000');
+    expect(request.request.params.get('minStarCategory')).toBe('4');
+    expect(request.request.params.get('minGuestScore')).toBe('8.5');
+    expect(request.request.params.getAll('amenities')).toEqual(['WIFI', 'POOL']);
+    request.flush(paginated);
+  });
+
+  it('obtiene las opciones del panel y el catálogo completo de servicios', () => {
+    service.getFilterOptions().subscribe();
+    const optionsRequest = httpMock.expectOne(
+      `${environment.apiUrl}/hotels/filter-options`,
+    );
+    expect(optionsRequest.request.method).toBe('GET');
+    optionsRequest.flush({
+      priceRange: { minPrice: 100000, maxPrice: 500000 },
+      amenities: [],
+      accommodationTypes: ['HOTEL'],
+      starCategories: [5, 4, 3],
+      guestScoreThresholds: [7, 8, 9],
+    });
+
+    service.getAmenityCatalog().subscribe();
+    const catalogRequest = httpMock.expectOne(
+      `${environment.apiUrl}/hotels/amenity-catalog`,
+    );
+    expect(catalogRequest.request.method).toBe('GET');
+    catalogRequest.flush([{ code: 'WIFI', name: 'Wi-Fi', isFilterable: true }]);
   });
 
   it('envía ciudad y ordenamiento al listado', () => {

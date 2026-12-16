@@ -2,4 +2,30 @@
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+
+  &__amenities {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  &__amenity {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--foreground);
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+
+  &__amenity-checkbox {
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
 }
