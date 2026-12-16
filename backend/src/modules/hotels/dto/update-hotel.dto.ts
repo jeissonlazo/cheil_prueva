@@ -3,18 +3,21 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
+  Max,
   MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
-import { HotelPropertyType } from '../../../generated/prisma/enums.js';
+import { HotelAccommodationType } from '../../../generated/prisma/enums.js';
 
 const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
 
-const trimAmenities = ({ value }: TransformFnParams): unknown =>
+const trimList = ({ value }: TransformFnParams): unknown =>
   Array.isArray(value)
     ? value.map((item) => (typeof item === 'string' ? item.trim() : item))
     : value;
@@ -61,16 +64,39 @@ export class UpdateHotelDto {
   country?: string;
 
   @ValidateIf(isProvided)
-  @Transform(trimAmenities)
+  @IsEnum(HotelAccommodationType, {
+    message: 'accommodationType debe ser HOTEL, APARTMENT, RESORT o HOSTEL',
+  })
+  accommodationType?: HotelAccommodationType;
+
+  /** Alias legado de `accommodationType`; se conserva por compatibilidad. */
+  @ValidateIf(isProvided)
+  @IsEnum(HotelAccommodationType, {
+    message: 'propertyType debe ser HOTEL, APARTMENT, RESORT o HOSTEL',
+  })
+  propertyType?: HotelAccommodationType;
+
+  @IsOptional()
+  @IsInt({ message: 'starCategory debe ser un entero' })
+  @Min(1, { message: 'starCategory debe ser al menos 1' })
+  @Max(5, { message: 'starCategory no puede superar 5' })
+  starCategory?: number | null;
+
+  /** Códigos del catálogo nuevo. Si se envía, reemplaza las amenidades actuales. */
+  @ValidateIf(isProvided)
+  @Transform(trimList)
+  @IsArray({ message: 'amenityCodes debe ser una lista' })
+  @ArrayMaxSize(30, { message: 'El hotel no puede tener más de 30 amenidades' })
+  @IsString({ each: true, message: 'Cada amenidad debe ser texto' })
+  @MaxLength(60, { each: true, message: 'Cada código de amenidad no puede superar 60 caracteres' })
+  amenityCodes?: string[];
+
+  /** Alias legado: nombres o códigos de amenidades existentes. */
+  @Transform(trimList)
+  @ValidateIf(isProvided)
   @IsArray({ message: 'Las amenidades deben ser una lista' })
   @ArrayMaxSize(30, { message: 'El hotel no puede tener más de 30 amenidades' })
   @IsString({ each: true, message: 'Cada amenidad debe ser texto' })
-  @MaxLength(40, { each: true, message: 'Cada amenidad no puede superar 40 caracteres' })
+  @MaxLength(100, { each: true, message: 'Cada amenidad no puede superar 100 caracteres' })
   amenities?: string[];
-
-  @ValidateIf(isProvided)
-  @IsEnum(HotelPropertyType, {
-    message: 'propertyType debe ser HOTEL, APARTMENT, RESORT o HOSTEL',
-  })
-  propertyType?: HotelPropertyType;
 }

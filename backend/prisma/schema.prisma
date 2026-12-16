@@ -71,7 +71,7 @@ enum HotelStatus {
   INACTIVE
 }
 
-enum HotelPropertyType {
+enum HotelAccommodationType {
   HOTEL
   APARTMENT
   RESORT
@@ -85,26 +85,54 @@ model Hotel {
   address     String      @db.VarChar(250)
   city        String      @db.VarChar(100)
   country     String      @db.VarChar(100)
-  propertyType HotelPropertyType @default(HOTEL) @map("property_type")
-  amenities   String[]    @default([])
-  status      HotelStatus @default(ACTIVE)
+  accommodationType HotelAccommodationType @default(HOTEL) @map("accommodation_type")
+  starCategory      Int?                  @map("star_category")
+  status            HotelStatus           @default(ACTIVE)
   // Agregados mantenidos por HotelReviewsService; con 0 reseñas queda null/0.
   ratingAvg   Decimal?    @map("rating_avg") @db.Decimal(3, 2)
   reviewCount Int         @default(0) @map("review_count")
   createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt   DateTime    @updatedAt @map("updated_at") @db.Timestamptz()
 
-  photos    HotelPhoto[]
-  roomTypes RoomType[]
-  roomUnits RoomUnit[]
-  reviews   HotelReview[]
+  photos         HotelPhoto[]
+  roomTypes      RoomType[]
+  roomUnits      RoomUnit[]
+  reviews        HotelReview[]
+  hotelAmenities HotelAmenity[]
 
   @@index([status])
-  @@index([status, propertyType])
+  @@index([status, accommodationType])
+  @@index([status, starCategory])
   @@index([status, ratingAvg])
   @@index([name])
   @@index([createdAt])
   @@map("hotels")
+}
+
+// Catálogo de servicios y relación many-to-many con hoteles. Los cinco
+// servicios iniciales tienen isFilterable=true; los heredados se conservan
+// para administración y visualización de la tarjeta, pero no para el filtro público.
+model Amenity {
+  id           String   @id @default(uuid()) @db.Uuid
+  code         String   @unique @db.VarChar(60)
+  name         String   @db.VarChar(100)
+  isFilterable Boolean  @default(false) @map("is_filterable")
+  hotels       HotelAmenity[]
+
+  @@map("amenities")
+}
+
+model HotelAmenity {
+  hotelId   String @map("hotel_id") @db.Uuid
+  amenityId String @map("amenity_id") @db.Uuid
+  sortOrder Int    @default(0) @map("sort_order")
+
+  hotel   Hotel   @relation(fields: [hotelId], references: [id], onDelete: Cascade)
+  amenity Amenity @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+
+  @@id([hotelId, amenityId])
+  @@index([amenityId])
+  @@map("hotel_amenities")
 }
 
 // Calificaciones de usuarios: una por usuario y hotel. Los agregados se

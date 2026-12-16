@@ -18,6 +18,10 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import type { PublicUser } from '../users/users.types.js';
 import { CreateHotelDto } from './dto/create-hotel.dto.js';
 import { HotelQueryDto } from './dto/hotel-query.dto.js';
+import type {
+  HotelAmenityCatalogEntryDto,
+  HotelFilterOptionsResponseDto,
+} from './dto/hotel-filter-options.dto.js';
 import type { HotelResponseDto, PaginatedHotelsResponse } from './dto/hotel-response.dto.js';
 import { UpdateHotelStatusDto } from './dto/update-hotel-status.dto.js';
 import { UpdateHotelDto } from './dto/update-hotel.dto.js';
@@ -40,6 +44,20 @@ export class HotelsController {
   @Get('cities')
   findCities(): Promise<string[]> {
     return this.hotelsService.findCities();
+  }
+
+  /** Opciones del panel público: rango real de precios y catálogo filtrable. */
+  @Public()
+  @Get('filter-options')
+  findFilterOptions(): Promise<HotelFilterOptionsResponseDto> {
+    return this.hotelsService.findFilterOptions();
+  }
+
+  /** Catálogo completo para el formulario admin, incluidos servicios heredados. */
+  @Get('amenity-catalog')
+  @Roles(UserRole.ADMIN)
+  findAmenityCatalog(): Promise<HotelAmenityCatalogEntryDto[]> {
+    return this.hotelsService.findAmenityCatalog();
   }
 
   @Public()

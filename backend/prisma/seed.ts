@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../src/generated/prisma/client.js';
 import {
-  HotelPropertyType,
+  HotelAccommodationType,
   HotelStatus,
   RoomTypeStatus,
   RoomUnitStatus,
@@ -53,6 +53,31 @@ async function upsertUser(user: SeedUser): Promise<void> {
   console.log(`[seed] Usuario ${user.role} listo: ${email}`);
 }
 
+interface SeedAmenity {
+  code: string;
+  name: string;
+  isFilterable: boolean;
+}
+
+/** Los cinco servicios filtrables y los heredados que usa la demo. */
+const DEMO_AMENITIES: SeedAmenity[] = [
+  { code: 'WIFI', name: 'Wi-Fi', isFilterable: true },
+  { code: 'POOL', name: 'Piscina', isFilterable: true },
+  { code: 'BREAKFAST', name: 'Desayuno', isFilterable: true },
+  { code: 'PARKING', name: 'Estacionamiento', isFilterable: true },
+  { code: 'AIR_CONDITIONING', name: 'Aire acondicionado', isFilterable: true },
+  { code: 'RESTAURANT', name: 'Restaurante', isFilterable: false },
+  { code: 'BAR', name: 'Bar', isFilterable: false },
+  { code: 'KITCHEN', name: 'Cocina', isFilterable: false },
+  { code: 'GYM', name: 'Gimnasio', isFilterable: false },
+  { code: 'LAUNDRY', name: 'Lavandería', isFilterable: false },
+  { code: 'SPA', name: 'Spa', isFilterable: false },
+  { code: 'BEACH', name: 'Playa', isFilterable: false },
+  { code: 'KIDS_ZONE', name: 'Zona infantil', isFilterable: false },
+  { code: 'CAFETERIA', name: 'Cafetería', isFilterable: false },
+  { code: 'FIRE_PIT', name: 'Zona de fogata', isFilterable: false },
+];
+
 interface SeedHotel {
   id: string;
   name: string;
@@ -60,8 +85,10 @@ interface SeedHotel {
   address: string;
   city: string;
   country: string;
-  propertyType: HotelPropertyType;
-  amenities: string[];
+  accommodationType: HotelAccommodationType;
+  starCategory: number | null;
+  amenityCodes: string[];
+  priceMultiplier: number;
   status: HotelStatus;
 }
 
@@ -73,8 +100,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Calle 10 # 20-30',
     city: 'Bogotá',
     country: 'Colombia',
-    propertyType: HotelPropertyType.HOTEL,
-    amenities: ['Wi-Fi', 'Desayuno', 'Estacionamiento'],
+    accommodationType: HotelAccommodationType.HOTEL,
+    starCategory: 4,
+    amenityCodes: ['WIFI', 'BREAKFAST', 'PARKING'],
+    priceMultiplier: 1,
     status: HotelStatus.ACTIVE,
   },
   {
@@ -84,8 +113,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. San Martín # 7-10',
     city: 'Cartagena',
     country: 'Colombia',
-    propertyType: HotelPropertyType.HOTEL,
-    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Restaurante', 'Bar'],
+    accommodationType: HotelAccommodationType.HOTEL,
+    starCategory: 5,
+    amenityCodes: ['POOL', 'BREAKFAST', 'WIFI', 'RESTAURANT', 'BAR'],
+    priceMultiplier: 1.3,
     status: HotelStatus.ACTIVE,
   },
   {
@@ -95,8 +126,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Carrera 43A # 1-50',
     city: 'Medellín',
     country: 'Colombia',
-    propertyType: HotelPropertyType.APARTMENT,
-    amenities: ['Wi-Fi', 'Cocina', 'Gimnasio', 'Lavandería'],
+    accommodationType: HotelAccommodationType.APARTMENT,
+    starCategory: 3,
+    amenityCodes: ['WIFI', 'KITCHEN', 'GYM', 'LAUNDRY'],
+    priceMultiplier: 1.6,
     status: HotelStatus.ACTIVE,
   },
   {
@@ -106,8 +139,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Calle 5 # 30-20',
     city: 'Cali',
     country: 'Colombia',
-    propertyType: HotelPropertyType.HOTEL,
-    amenities: ['Wi-Fi', 'Estacionamiento', 'Aire acondicionado'],
+    accommodationType: HotelAccommodationType.HOTEL,
+    starCategory: 4,
+    amenityCodes: ['WIFI', 'PARKING', 'AIR_CONDITIONING'],
+    priceMultiplier: 0.9,
     status: HotelStatus.INACTIVE,
   },
   {
@@ -117,8 +152,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Carrera 1 # 2-10',
     city: 'Santa Marta',
     country: 'Colombia',
-    propertyType: HotelPropertyType.RESORT,
-    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Spa', 'Restaurante'],
+    accommodationType: HotelAccommodationType.RESORT,
+    starCategory: 5,
+    amenityCodes: ['POOL', 'BREAKFAST', 'WIFI', 'SPA', 'RESTAURANT'],
+    priceMultiplier: 1.8,
     status: HotelStatus.ACTIVE,
   },
   {
@@ -128,8 +165,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Calle 40 # 25-15',
     city: 'Villavicencio',
     country: 'Colombia',
-    propertyType: HotelPropertyType.HOTEL,
-    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Zona infantil'],
+    accommodationType: HotelAccommodationType.HOTEL,
+    starCategory: null,
+    amenityCodes: ['POOL', 'BREAKFAST', 'WIFI', 'KIDS_ZONE'],
+    priceMultiplier: 0.7,
     status: HotelStatus.ACTIVE,
   },
   {
@@ -139,8 +178,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Carrera 22 # 18-30',
     city: 'Manizales',
     country: 'Colombia',
-    propertyType: HotelPropertyType.HOSTEL,
-    amenities: ['Wi-Fi', 'Desayuno', 'Cafetería'],
+    accommodationType: HotelAccommodationType.HOSTEL,
+    starCategory: 2,
+    amenityCodes: ['WIFI', 'BREAKFAST', 'CAFETERIA'],
+    priceMultiplier: 0.5,
     status: HotelStatus.INACTIVE,
   },
   {
@@ -150,8 +191,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. Colombia # 3-20',
     city: 'San Andrés',
     country: 'Colombia',
-    propertyType: HotelPropertyType.RESORT,
-    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Playa', 'Restaurante'],
+    accommodationType: HotelAccommodationType.RESORT,
+    starCategory: 5,
+    amenityCodes: ['POOL', 'BREAKFAST', 'WIFI', 'BEACH', 'RESTAURANT'],
+    priceMultiplier: 2.2,
     status: HotelStatus.ACTIVE,
   },
   {
@@ -161,8 +204,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. Constitución # 500',
     city: 'Monterrey',
     country: 'México',
-    propertyType: HotelPropertyType.HOTEL,
-    amenities: ['Wi-Fi', 'Desayuno', 'Gimnasio', 'Estacionamiento'],
+    accommodationType: HotelAccommodationType.HOTEL,
+    starCategory: 4,
+    amenityCodes: ['WIFI', 'BREAKFAST', 'GYM', 'PARKING'],
+    priceMultiplier: 1.4,
     status: HotelStatus.ACTIVE,
   },
   {
@@ -172,8 +217,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. Larco # 120',
     city: 'Lima',
     country: 'Perú',
-    propertyType: HotelPropertyType.HOTEL,
-    amenities: ['Wi-Fi', 'Desayuno', 'Bar', 'Aire acondicionado'],
+    accommodationType: HotelAccommodationType.HOTEL,
+    starCategory: 4,
+    amenityCodes: ['WIFI', 'BREAKFAST', 'BAR', 'AIR_CONDITIONING'],
+    priceMultiplier: 1.2,
     status: HotelStatus.ACTIVE,
   },
   {
@@ -183,8 +230,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Av. Grau # 250',
     city: 'Ica',
     country: 'Perú',
-    propertyType: HotelPropertyType.HOTEL,
-    amenities: ['Piscina', 'Desayuno', 'Wi-Fi'],
+    accommodationType: HotelAccommodationType.HOTEL,
+    starCategory: 3,
+    amenityCodes: ['POOL', 'BREAKFAST', 'WIFI'],
+    priceMultiplier: 0.8,
     status: HotelStatus.ACTIVE,
   },
   {
@@ -194,8 +243,10 @@ const DEMO_HOTELS: SeedHotel[] = [
     address: 'Carrera 14 # 8-25',
     city: 'Armenia',
     country: 'Colombia',
-    propertyType: HotelPropertyType.HOSTEL,
-    amenities: ['Piscina', 'Desayuno', 'Wi-Fi', 'Zona de fogata', 'Cocina'],
+    accommodationType: HotelAccommodationType.HOSTEL,
+    starCategory: null,
+    amenityCodes: ['POOL', 'BREAKFAST', 'WIFI', 'FIRE_PIT', 'KITCHEN'],
+    priceMultiplier: 0.6,
     status: HotelStatus.ACTIVE,
   },
 ];
@@ -318,21 +369,56 @@ async function upsertReviews(adminEmail: string, userEmail: string | undefined):
   }
 }
 
+async function upsertAmenityCatalog(): Promise<Map<string, string>> {
+  const amenityIds = new Map<string, string>();
+
+  for (const amenity of DEMO_AMENITIES) {
+    const saved = await prisma.amenity.upsert({
+      where: { code: amenity.code },
+      update: { name: amenity.name, isFilterable: amenity.isFilterable },
+      create: amenity,
+    });
+    amenityIds.set(saved.code, saved.id);
+  }
+
+  return amenityIds;
+}
+
 async function upsertHotel(hotel: SeedHotel): Promise<void> {
+  const data = {
+    name: hotel.name,
+    description: hotel.description,
+    address: hotel.address,
+    city: hotel.city,
+    country: hotel.country,
+    accommodationType: hotel.accommodationType,
+    starCategory: hotel.starCategory,
+    status: hotel.status,
+  };
+
   await prisma.hotel.upsert({
     where: { id: hotel.id },
-    update: {
-      name: hotel.name,
-      description: hotel.description,
-      address: hotel.address,
-      city: hotel.city,
-      country: hotel.country,
-      propertyType: hotel.propertyType,
-      amenities: hotel.amenities,
-      status: hotel.status,
-    },
-    create: hotel,
+    update: data,
+    create: { id: hotel.id, ...data },
   });
+}
+
+async function upsertHotelAmenities(
+  hotel: SeedHotel,
+  amenityIds: Map<string, string>,
+): Promise<void> {
+  for (const [sortOrder, code] of hotel.amenityCodes.entries()) {
+    const amenityId = amenityIds.get(code);
+    if (!amenityId) {
+      throw new Error(`No se encontró la amenidad ${code} para ${hotel.name}`);
+    }
+
+    await prisma.hotelAmenity.upsert({
+      where: { hotelId_amenityId: { hotelId: hotel.id, amenityId } },
+      update: { sortOrder },
+      create: { hotelId: hotel.id, amenityId, sortOrder },
+    });
+  }
 }
 
 interface SeedRoomType {
@@ -397,13 +483,15 @@ async function upsertRooms(hotel: SeedHotel): Promise<void> {
 
   for (const roomType of DEMO_ROOM_TYPES) {
     const status = roomType.name === 'Suite' ? suiteStatus : RoomTypeStatus.ACTIVE;
+    // Precios COP variados por hotel, siempre derivados de la habitación real.
+    const basePrice = Math.round((roomType.basePrice * hotel.priceMultiplier) / 1000) * 1000;
     const saved = await prisma.roomType.upsert({
       where: { hotelId_name: { hotelId: hotel.id, name: roomType.name } },
       update: {
         description: roomType.description,
         capacity: roomType.capacity,
         bedConfiguration: roomType.bedConfiguration,
-        basePrice: roomType.basePrice,
+        basePrice,
         currency: roomType.currency,
         status,
       },
@@ -413,7 +501,7 @@ async function upsertRooms(hotel: SeedHotel): Promise<void> {
         description: roomType.description,
         capacity: roomType.capacity,
         bedConfiguration: roomType.bedConfiguration,
-        basePrice: roomType.basePrice,
+        basePrice,
         currency: roomType.currency,
         status,
       },
@@ -470,11 +558,14 @@ async function main(): Promise<void> {
     });
   }
 
+  const amenityIds = await upsertAmenityCatalog();
   for (const hotel of DEMO_HOTELS) {
     await upsertHotel(hotel);
+    await upsertHotelAmenities(hotel, amenityIds);
     await upsertRooms(hotel);
   }
   await upsertReviews(adminEmail, userEmail);
+  console.log(`[seed] Catálogo de amenidades listo: ${amenityIds.size}`);
   console.log(`[seed] Hoteles demo listos: ${DEMO_HOTELS.length}`);
   console.log(
     `[seed] Tipos de habitación: ${await prisma.roomType.count()}, unidades: ${await prisma.roomUnit.count()}`,

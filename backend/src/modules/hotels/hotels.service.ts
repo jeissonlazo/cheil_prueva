@@ -2,18 +2,32 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import {
-  HotelPropertyType,
+  HotelAccommodationType,
   HotelStatus,
   RoomTypeStatus,
 } from '../../generated/prisma/enums.js';
 import { CloudinaryService } from '../hotel-photos/cloudinary.service.js';
 import { AvailabilityService } from '../rooms/availability/availability.service.js';
+import {
+  FILTERABLE_AMENITY_CODES,
+  GUEST_SCORE_THRESHOLDS,
+  STAR_CATEGORY_THRESHOLDS,
+} from './amenity.constants.js';
 import type { CreateHotelDto } from './dto/create-hotel.dto.js';
+import type {
+  HotelAmenityCatalogEntryDto,
+  HotelFilterOptionsResponseDto,
+} from './dto/hotel-filter-options.dto.js';
 import { toHotelResponse } from './dto/hotel-response.dto.js';
 import type { HotelResponseDto, PaginatedHotelsResponse } from './dto/hotel-response.dto.js';
 import type { HotelQueryDto } from './dto/hotel-query.dto.js';
 import type { UpdateHotelStatusDto } from './dto/update-hotel-status.dto.js';
 import type { UpdateHotelDto } from './dto/update-hotel.dto.js';
+
+interface ResolvedAmenity {
+  amenityId: string;
+  sortOrder: number;
+}
 
 function normalizeDescription(description: string | null | undefined): string | null {
   if (description === undefined || description === null) {
@@ -23,28 +37,8 @@ function normalizeDescription(description: string | null | undefined): string | 
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function normalizeAmenities(amenities: string[] | undefined): string[] {
-  if (!amenities) {
-    return [];
-  }
-
-  const seen = new Set<string>();
-  const normalized: string[] = [];
-
-  for (const rawAmenity of amenities) {
-    const amenity = rawAmenity.trim();
-    if (!amenity) {
-      continue;
-    }
-    const key = amenity.toLocaleLowerCase('es');
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    normalized.push(amenity);
-  }
-
-  return normalized;
+function uniqueValues<T>(values: T[]): T[] {
+  return [...new Set(values)];
 }
 
 @Injectable()
@@ -61,6 +55,10 @@ export class HotelsService {
       orderBy: { basePrice: 'asc' as const },
       take: 1,
     },
+    hotelAmenities: {
+      include: { amenity: { select: { code: true, name: true } } },
+      orderBy: { sortOrder: 'asc' as const },
+    },
   } satisfies Prisma.HotelInclude;
 
   constructor(
@@ -70,17 +68,32 @@ export class HotelsService {
   ) {}
 
   async create(dto: CreateHotelDto): Promise<HotelResponseDto> {
+    const amenityRelations = await this.resolveAmenityRelations(
+      dto.amenityCodes,
+      dto.amenities,
+    );
+    const accommodationType = this.resolveAccommodationType(
+      dto.accommodationType,
+      dto.propertyType,
+      HotelAccommodationType.HOTEL,
+    );
+    const data: Prisma.HotelUncheckedCreateInput = {
+      name: dto.name.trim(),
+      description: normalizeDescription(dto.description),
+      address: dto.address.trim(),
+      city: dto.city.trim(),
+      country: dto.country.trim(),
+      accommodationType,
+      starCategory: dto.starCategory ?? null,
+      status: dto.status ?? HotelStatus.ACTIVE,
+      ...(amenityRelations && amenityRelations.length > 0
+        ? { hotelAmenities: { create: amenityRelations } }
+        : {}),
+    };
+
     const hotel = await this.prisma.hotel.create({
-      data: {
-        name: dto.name.trim(),
-        description: normalizeDescription(dto.description),
-        address: dto.address.trim(),
-        city: dto.city.trim(),
-        country: dto.country.trim(),
-        propertyType: dto.propertyType ?? HotelPropertyType.HOTEL,
-        amenities: normalizeAmenities(dto.amenities),
-        status: dto.status ?? HotelStatus.ACTIVE,
-      },
+      data,
+      include: this.cardInclude,
     });
 
     return toHotelResponse(hotel);
@@ -110,34 +123,73 @@ export class HotelsService {
     const rooms = query.rooms ?? 1;
     const minRating = query.minRating;
     const maxRating = query.maxRating;
+    const minPrice = query.minPrice;
+    const maxPrice = query.maxPrice;
+    const minStarCategory = query.minStarCategory;
+    const minGuestScore = query.minGuestScore;
     const sortBy = query.sortBy ?? 'name';
     const sortOrder = query.sortOrder ?? 'asc';
 
     if (Boolean(checkIn) !== Boolean(checkOut)) {
       throw new BadRequestException('checkIn y checkOut deben enviarse juntos');
     }
-
     if (minRating !== undefined && maxRating !== undefined && minRating > maxRating) {
       throw new BadRequestException('minRating no puede ser mayor que maxRating');
     }
+    if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+      throw new BadRequestException('minPrice no puede ser mayor que maxPrice');
+    }
 
-    const where = {
-      ...(search ? { name: { contains: search, mode: 'insensitive' as const } } : {}),
-      ...(city ? { city: { contains: city, mode: 'insensitive' as const } } : {}),
+    const requestedTypes = uniqueValues([
+      ...(query.accommodationTypes ?? []),
+      ...(query.propertyType ? [query.propertyType] : []),
+    ]);
+    const requestedAmenities = uniqueValues(query.amenities ?? []);
+
+    let effectiveMinRating = minRating;
+    if (minGuestScore !== undefined) {
+      const guestRatingOnFiveScale = minGuestScore / 2;
+      effectiveMinRating =
+        effectiveMinRating === undefined
+          ? guestRatingOnFiveScale
+          : Math.max(effectiveMinRating, guestRatingOnFiveScale);
+    }
+
+    const where: Prisma.HotelWhereInput = {
+      ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
+      ...(city ? { city: { contains: city, mode: 'insensitive' } } : {}),
       ...(destination
         ? {
             OR: [
-              { name: { contains: destination, mode: 'insensitive' as const } },
-              { city: { contains: destination, mode: 'insensitive' as const } },
+              { name: { contains: destination, mode: 'insensitive' } },
+              { city: { contains: destination, mode: 'insensitive' } },
             ],
           }
         : {}),
-      ...(query.propertyType ? { propertyType: query.propertyType } : {}),
-      ...(minRating !== undefined || maxRating !== undefined
+      ...(requestedTypes.length > 0
+        ? { accommodationType: { in: requestedTypes } }
+        : {}),
+      ...(minStarCategory !== undefined
+        ? { starCategory: { gte: minStarCategory } }
+        : {}),
+      ...(effectiveMinRating !== undefined || maxRating !== undefined
         ? {
             ratingAvg: {
-              ...(minRating !== undefined ? { gte: minRating } : {}),
+              ...(effectiveMinRating !== undefined ? { gte: effectiveMinRating } : {}),
               ...(maxRating !== undefined ? { lte: maxRating } : {}),
+            },
+          }
+        : {}),
+      ...(minPrice !== undefined || maxPrice !== undefined
+        ? {
+            roomTypes: {
+              some: {
+                status: RoomTypeStatus.ACTIVE,
+                basePrice: {
+                  ...(minPrice !== undefined ? { gte: minPrice } : {}),
+                  ...(maxPrice !== undefined ? { lte: maxPrice } : {}),
+                },
+              },
             },
           }
         : {}),
@@ -146,6 +198,13 @@ export class HotelsService {
           ? { status: query.status }
           : {}
         : { status: HotelStatus.ACTIVE }),
+      ...(requestedAmenities.length > 0
+        ? {
+            AND: requestedAmenities.map((code) => ({
+              hotelAmenities: { some: { amenity: { code } } },
+            })),
+          }
+        : {}),
     };
 
     const orderBy: Prisma.HotelOrderByWithRelationInput[] =
@@ -262,22 +321,75 @@ export class HotelsService {
     );
   }
 
+  /** Rango de precios y catálogo filtrable, sin valores fijos en frontend. */
+  async findFilterOptions(): Promise<HotelFilterOptionsResponseDto> {
+    const [priceAggregate, amenities] = await this.prisma.$transaction([
+      this.prisma.roomType.aggregate({
+        where: {
+          status: RoomTypeStatus.ACTIVE,
+          hotel: { status: HotelStatus.ACTIVE },
+        },
+        _min: { basePrice: true },
+        _max: { basePrice: true },
+      }),
+      this.prisma.amenity.findMany({
+        where: { isFilterable: true },
+        select: { code: true, name: true },
+      }),
+    ]);
+
+    const minimum = priceAggregate._min.basePrice;
+    const maximum = priceAggregate._max.basePrice;
+    const order = new Map(
+      FILTERABLE_AMENITY_CODES.map((code, index) => [code, index] as const),
+    );
+    const orderedAmenities = [...amenities].sort(
+      (a, b) =>
+        (order.get(a.code as (typeof FILTERABLE_AMENITY_CODES)[number]) ?? 99) -
+        (order.get(b.code as (typeof FILTERABLE_AMENITY_CODES)[number]) ?? 99),
+    );
+
+    return {
+      priceRange: {
+        minPrice: minimum === null ? null : Number(minimum),
+        maxPrice: maximum === null ? null : Number(maximum),
+      },
+      amenities: orderedAmenities,
+      accommodationTypes: Object.values(
+        HotelAccommodationType,
+      ) as HotelAccommodationType[],
+      starCategories: [...STAR_CATEGORY_THRESHOLDS],
+      guestScoreThresholds: [...GUEST_SCORE_THRESHOLDS],
+    };
+  }
+
+  /** Catálogo completo (incluye servicios heredados) para el formulario admin. */
+  async findAmenityCatalog(): Promise<HotelAmenityCatalogEntryDto[]> {
+    return this.prisma.amenity.findMany({
+      orderBy: { name: 'asc' },
+      select: { code: true, name: true, isFilterable: true },
+    });
+  }
+
   async update(id: string, dto: UpdateHotelDto): Promise<HotelResponseDto> {
-    const existing = await this.prisma.hotel.findUnique({ where: { id } });
+    const existing = await this.prisma.hotel.findUnique({
+      where: { id },
+      include: this.cardInclude,
+    });
 
     if (!existing) {
       throw new NotFoundException('Hotel no encontrado');
     }
 
-    const data: {
-      name?: string;
-      description?: string | null;
-      address?: string;
-      city?: string;
-      country?: string;
-      propertyType?: HotelPropertyType;
-      amenities?: string[];
-    } = {};
+    const amenityRelations = await this.resolveAmenityRelations(
+      dto.amenityCodes,
+      dto.amenities,
+    );
+    const nextAccommodationType = this.resolveAccommodationType(
+      dto.accommodationType,
+      dto.propertyType,
+    );
+    const data: Prisma.HotelUncheckedUpdateInput = {};
 
     if (dto.name !== undefined) {
       data.name = dto.name.trim();
@@ -294,23 +406,36 @@ export class HotelsService {
     if (dto.country !== undefined) {
       data.country = dto.country.trim();
     }
-    if (dto.propertyType !== undefined) {
-      data.propertyType = dto.propertyType;
+    if (nextAccommodationType !== undefined) {
+      data.accommodationType = nextAccommodationType;
     }
-    if (dto.amenities !== undefined) {
-      data.amenities = normalizeAmenities(dto.amenities);
+    if (dto.starCategory !== undefined) {
+      data.starCategory = dto.starCategory;
+    }
+    if (amenityRelations !== undefined) {
+      data.hotelAmenities = {
+        deleteMany: {},
+        create: amenityRelations,
+      };
     }
 
     if (Object.keys(data).length === 0) {
       return toHotelResponse(existing);
     }
 
-    const hotel = await this.prisma.hotel.update({ where: { id }, data });
+    const hotel = await this.prisma.hotel.update({
+      where: { id },
+      data,
+      include: this.cardInclude,
+    });
     return toHotelResponse(hotel);
   }
 
   async updateStatus(id: string, dto: UpdateHotelStatusDto): Promise<HotelResponseDto> {
-    const existing = await this.prisma.hotel.findUnique({ where: { id } });
+    const existing = await this.prisma.hotel.findUnique({
+      where: { id },
+      include: this.cardInclude,
+    });
 
     if (!existing) {
       throw new NotFoundException('Hotel no encontrado');
@@ -319,6 +444,7 @@ export class HotelsService {
     const hotel = await this.prisma.hotel.update({
       where: { id },
       data: { status: dto.status },
+      include: this.cardInclude,
     });
 
     return toHotelResponse(hotel);
@@ -342,5 +468,91 @@ export class HotelsService {
     }
 
     await this.prisma.hotel.delete({ where: { id } });
+  }
+
+  private resolveAccommodationType(
+    accommodationType: HotelAccommodationType | undefined,
+    legacyPropertyType: HotelAccommodationType | undefined,
+    fallback: HotelAccommodationType,
+  ): HotelAccommodationType;
+  private resolveAccommodationType(
+    accommodationType: HotelAccommodationType | undefined,
+    legacyPropertyType: HotelAccommodationType | undefined,
+  ): HotelAccommodationType | undefined;
+  private resolveAccommodationType(
+    accommodationType: HotelAccommodationType | undefined,
+    legacyPropertyType: HotelAccommodationType | undefined,
+    fallback?: HotelAccommodationType,
+  ): HotelAccommodationType | undefined {
+    if (
+      accommodationType !== undefined &&
+      legacyPropertyType !== undefined &&
+      accommodationType !== legacyPropertyType
+    ) {
+      throw new BadRequestException(
+        'accommodationType y propertyType no pueden diferir',
+      );
+    }
+
+    return accommodationType ?? legacyPropertyType ?? fallback;
+  }
+
+  /**
+   * Resuelve códigos nuevos o nombres/códigos legados contra el catálogo.
+   * Todos los textos deben existir; no se crean servicios implícitamente.
+   */
+  private async resolveAmenityRelations(
+    amenityCodes: string[] | undefined,
+    legacyAmenities: string[] | undefined,
+  ): Promise<ResolvedAmenity[] | undefined> {
+    if (amenityCodes === undefined && legacyAmenities === undefined) {
+      return undefined;
+    }
+
+    const catalog = await this.prisma.amenity.findMany({
+      select: { id: true, code: true, name: true },
+    });
+    const byCode = new Map(catalog.map((amenity) => [amenity.code.toUpperCase(), amenity.id]));
+    const byName = new Map(
+      catalog.map((amenity) => [
+        amenity.name.trim().toLocaleLowerCase('es'),
+        amenity.id,
+      ]),
+    );
+    const resolvedIds: string[] = [];
+    const unknown: string[] = [];
+
+    const addAmenity = (raw: string, preferCode: boolean): void => {
+      const label = raw.trim();
+      if (!label) {
+        return;
+      }
+      const id = preferCode
+        ? byCode.get(label.toUpperCase())
+        : (byCode.get(label.toUpperCase()) ??
+          byName.get(label.toLocaleLowerCase('es')));
+      if (!id) {
+        unknown.push(label);
+        return;
+      }
+      if (!resolvedIds.includes(id)) {
+        resolvedIds.push(id);
+      }
+    };
+
+    for (const code of amenityCodes ?? []) {
+      addAmenity(code, true);
+    }
+    for (const amenity of legacyAmenities ?? []) {
+      addAmenity(amenity, false);
+    }
+
+    if (unknown.length > 0) {
+      throw new BadRequestException(
+        `Amenidades desconocidas: ${uniqueValues(unknown).join(', ')}`,
+      );
+    }
+
+    return resolvedIds.map((amenityId, sortOrder) => ({ amenityId, sortOrder }));
   }
 }

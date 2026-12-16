@@ -1,5 +1,7 @@
 import { Transform, Type, type TransformFnParams } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsEnum,
   IsIn,
   IsInt,
@@ -12,14 +14,31 @@ import {
   Min,
 } from 'class-validator';
 import {
-  HotelPropertyType,
+  HotelAccommodationType,
   HotelStatus,
 } from '../../../generated/prisma/enums.js';
+import { FILTERABLE_AMENITY_CODES } from '../amenity.constants.js';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_PRICE = 9_999_999_999.99;
 
 const trim = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() : value;
+
+/** Acepta query params repetidos o separados por coma. */
+const parseList = ({ value }: TransformFnParams): unknown => {
+  if (value === undefined) {
+    return undefined;
+  }
+  const raw = Array.isArray(value) ? value : [value];
+  if (!raw.every((item): item is string => typeof item === 'string')) {
+    return value;
+  }
+  return raw
+    .flatMap((item) => item.split(','))
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+};
 
 export type HotelSortField = 'name' | 'city' | 'createdAt' | 'rating';
 export type HotelSortOrder = 'asc' | 'desc';
@@ -46,12 +65,22 @@ export class HotelQueryDto {
   @MaxLength(150, { message: 'destination no puede superar 150 caracteres' })
   destination?: string;
 
-  /** Tipo de alojamiento. */
+  /** Tipos de alojamiento solicitados (OR). Acepta repetidos o separados por coma. */
   @IsOptional()
-  @IsEnum(HotelPropertyType, {
+  @Transform(parseList)
+  @IsArray({ message: 'accommodationTypes debe ser una lista' })
+  @IsEnum(HotelAccommodationType, {
+    each: true,
+    message: 'accommodationTypes debe contener HOTEL, APARTMENT, RESORT o HOSTEL',
+  })
+  accommodationTypes?: HotelAccommodationType[];
+
+  /** Alias legado de un único tipo; se combina con accommodationTypes. */
+  @IsOptional()
+  @IsEnum(HotelAccommodationType, {
     message: 'propertyType debe ser HOTEL, APARTMENT, RESORT o HOSTEL',
   })
-  propertyType?: HotelPropertyType;
+  propertyType?: HotelAccommodationType;
 
   /** Fechas de la búsqueda de disponibilidad; deben enviarse juntas. */
   @IsOptional()
@@ -100,6 +129,49 @@ export class HotelQueryDto {
   @Min(1, { message: 'maxRating debe ser mayor o igual a 1' })
   @Max(5, { message: 'maxRating no puede superar 5' })
   maxRating?: number;
+
+  /** Precio mínimo por noche (COP) entre los tipos de habitación activos. */
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({}, { message: 'minPrice debe ser numérico' })
+  @Min(0, { message: 'minPrice no puede ser negativo' })
+  @Max(MAX_PRICE, { message: 'minPrice excede el máximo permitido' })
+  minPrice?: number;
+
+  /** Precio máximo por noche (COP) entre los tipos de habitación activos. */
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({}, { message: 'maxPrice debe ser numérico' })
+  @Min(0, { message: 'maxPrice no puede ser negativo' })
+  @Max(MAX_PRICE, { message: 'maxPrice excede el máximo permitido' })
+  maxPrice?: number;
+
+  /** Categoría hotelera mínima (1–5). */
+  @Type(() => Number)
+  @IsOptional()
+  @IsInt({ message: 'minStarCategory debe ser un entero' })
+  @Min(1, { message: 'minStarCategory debe ser al menos 1' })
+  @Max(5, { message: 'minStarCategory no puede superar 5' })
+  minStarCategory?: number;
+
+  /** Puntuación mínima de huéspedes en escala 0–10 (se convierte a 1–5). */
+  @Type(() => Number)
+  @IsOptional()
+  @IsNumber({}, { message: 'minGuestScore debe ser numérico' })
+  @Min(0, { message: 'minGuestScore no puede ser negativo' })
+  @Max(10, { message: 'minGuestScore no puede superar 10' })
+  minGuestScore?: number;
+
+  /** Servicios del catálogo inicial que deben estar todos presentes (AND). */
+  @IsOptional()
+  @Transform(parseList)
+  @IsArray({ message: 'amenities debe ser una lista' })
+  @ArrayMaxSize(30, { message: 'amenities no puede superar 30 elementos' })
+  @IsIn([...FILTERABLE_AMENITY_CODES], {
+    each: true,
+    message: 'amenities solo admite WIFI, POOL, BREAKFAST, PARKING o AIR_CONDITIONING',
+  })
+  amenities?: string[];
 
   /** Campo de ordenamiento. Por defecto: name. */
   @IsOptional()

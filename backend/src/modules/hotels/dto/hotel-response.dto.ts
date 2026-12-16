@@ -1,6 +1,6 @@
 import type { HotelEntity } from '../entities/hotel.entity.js';
 import type {
-  HotelPropertyType,
+  HotelAccommodationType,
   HotelStatus,
 } from '../../../generated/prisma/enums.js';
 
@@ -12,8 +12,14 @@ export class HotelResponseDto {
   address!: string;
   city!: string;
   country!: string;
-  propertyType!: HotelPropertyType;
+  accommodationType!: HotelAccommodationType;
+  /** Alias legado de `accommodationType`; se mantiene por compatibilidad. */
+  propertyType!: HotelAccommodationType;
+  starCategory!: number | null;
+  /** Nombres de amenidades en el orden configurado en el hotel. */
   amenities!: string[];
+  /** Códigos del catálogo de amenidades, en el mismo orden. */
+  amenityCodes!: string[];
   status!: HotelStatus;
   rating!: number | null;
   reviewCount!: number;
@@ -40,10 +46,15 @@ export type HotelWithCover = HotelEntity & {
   photos?: Array<{ url: string }>;
   /** Tipo activo más económico; se ordena y recorta en la consulta. */
   roomTypes?: Array<{ basePrice: unknown; currency: string }>;
+  hotelAmenities?: Array<{
+    sortOrder?: number;
+    amenity: { code: string; name: string };
+  }>;
 };
 
 export function toHotelResponse(hotel: HotelWithCover): HotelResponseDto {
   const cheapestRoomType = hotel.roomTypes?.[0];
+  const hotelAmenities = hotel.hotelAmenities ?? [];
 
   return {
     id: hotel.id,
@@ -52,8 +63,11 @@ export function toHotelResponse(hotel: HotelWithCover): HotelResponseDto {
     address: hotel.address,
     city: hotel.city,
     country: hotel.country,
-    propertyType: hotel.propertyType,
-    amenities: hotel.amenities ?? [],
+    accommodationType: hotel.accommodationType,
+    propertyType: hotel.accommodationType,
+    starCategory: hotel.starCategory ?? null,
+    amenities: hotelAmenities.map((item) => item.amenity.name),
+    amenityCodes: hotelAmenities.map((item) => item.amenity.code),
     status: hotel.status,
     rating:
       hotel.ratingAvg === null || hotel.ratingAvg === undefined
