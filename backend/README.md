@@ -1,126 +1,128 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Backend — NTS Hoteles
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API REST en **Node.js + NestJS 12**, TypeScript, PostgreSQL y Prisma 7. El proyecto usa un monolito modular; no hay microservicios.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Requisitos
 
-## Description
+- Node.js 24 y npm.
+- PostgreSQL accesible (Neon o local).
+- Credenciales de Cloudinary; el módulo de fotos las exige al iniciar.
+- Resend para la recuperación de contraseña por correo.
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+## Configuración y arranque
 
 ```bash
-$ npm install
+cd backend
+npm install
+cp .env.example .env
+npx prisma migrate deploy
+npm run db:seed
+npm run start:dev
 ```
 
-## Compile and run the project
+La API se expone en `http://localhost:3000/api/v1`. La configuración de entorno está documentada en [.env.example](.env.example). Las migraciones se aplican con `prisma migrate deploy`; el seed es idempotente y crea los usuarios de desarrollo y los hoteles demo.
+
+Credenciales de seed (solo desarrollo):
+
+- `admin@nts.local` / `ChangeMe123!` — `ADMIN`
+- `user@nts.local` / `ChangeMe123!` — `USER`
+
+El seed puede configurarse con `SEED_ADMIN_*` y `SEED_USER_*`. El usuario `USER` existe para validar permisos y flujos públicos autenticados.
+
+## Scripts
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm run start:dev       # desarrollo con recarga
+npm run start:prod      # requiere npm run build
+npm run build
+npm test                # unitarias (Vitest)
+npm run test:e2e        # E2E contra PostgreSQL (Vitest + Supertest)
+npm run lint            # oxlint
+npm run db:migrate      # crear/aplicar migraciones en desarrollo
+npm run db:deploy       # aplicar migraciones en entornos desplegados
+npm run db:seed
 ```
 
-## Run tests
+## Arquitectura
+
+```text
+src/
+├── app.module.ts, app.setup.ts, main.ts
+├── database/                 # PrismaService y ciclo de vida
+├── generated/prisma/         # cliente Prisma generado
+├── modules/
+│   ├── auth/                 # login, registro, refresh, logout, recuperación
+│   ├── users/
+│   ├── hotels/               # CRUD, búsqueda, filtros, opciones y catálogo
+│   ├── hotel-photos/         # firma y registro de fotos en Cloudinary
+│   ├── rooms/                # tipos, unidades y disponibilidad
+│   ├── reviews/              # reseñas y agregados de calificación
+│   └── mail/                 # envío de códigos con Resend
+└── common/                   # (planificado) filtros, requestId y utilidades
+```
+
+Reglas de negocio en servicios; acceso a datos encapsulado en PrismaService; DTOs separados para crear, actualizar, consultar y responder.
+
+## Autenticación y autorización
+
+- `JwtAuthGuard` y `RolesGuard` son guards globales; las rutas públicas usan `@Public()`.
+- Login y registro devuelven un access token JWT y escriben el refresh token en una cookie `HttpOnly`, `Secure` en producción, con `SameSite` configurable (`REFRESH_COOKIE_SAMESITE`, `lax` por defecto) y ruta `/api/v1/auth`.
+- Endpoints de autenticación: `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/forgot-password`, `POST /auth/verify-reset-code`, `POST /auth/reset-password`, `GET /auth/me`.
+- El refresh token se rota en cada uso; se guarda su hash SHA-256 y se revoca la familia de sesión ante reutilización. El logout revoca el token presentado.
+- El access token incluye `sub`, `role`, `iat`, `exp` y un `jti` único.
+- Pendiente de cierre: rate limiting, Helmet, límite explícito de body, `requestId` y formato uniforme de errores.
+
+## Hoteles, habitaciones y reseñas
+
+- CRUD administrativo bajo `/api/v1/hotels`; el listado público solo muestra hoteles `ACTIVE`. Las rutas administrativas usan el mismo prefijo, no `/api/admin`.
+- `GET /api/v1/hotels` admite búsqueda, filtros de calificación (`minRating`, `maxRating`), filtros avanzados (`minPrice`, `maxPrice`, `minStarCategory`, `minGuestScore`, `amenities`, `accommodationTypes`), fechas, ocupación, orden y paginación.
+- `GET /api/v1/hotels/filter-options` es público; `GET /api/v1/hotels/amenity-catalog` requiere `ADMIN`.
+- Tipos de habitación y unidades bajo `/api/v1/hotels/:hotelId/room-types` y `/room-units`; la disponibilidad está en `/api/v1/hotels/:hotelId/availability` y es informativa. No hay reservas en v1.
+- Reseñas bajo `/api/v1/hotels/:hotelId/reviews`; el agregado se recalcula en la misma transacción que la escritura, bloqueando la fila del hotel.
+- `Hotel.accommodationType` usa `HOTEL | APARTMENT | RESORT | HOSTEL`; `propertyType` se conserva como alias legado.
+
+## Fotografías
+
+1. El frontend pide una firma temporal con `POST /api/v1/hotels/:hotelId/photos/upload-signature` (ADMIN).
+2. Sube la imagen directamente a Cloudinary.
+3. Registra los metadatos con `POST /api/v1/hotels/:hotelId/photos`; la API verifica la imagen en Cloudinary.
+4. Se pueden editar metadatos, marcar una principal y eliminar la foto.
+
+La única integración de almacenamiento es Cloudinary; no hay soporte local/S3 en este alcance. El API Secret nunca se envía al navegador.
+
+## Base de datos y seed
+
+- Motor: PostgreSQL; esquema y migraciones en [prisma/schema.prisma](prisma/schema.prisma) y [prisma/migrations](prisma/migrations).
+- El seed es idempotente: usuarios, hoteles demo, servicios, habitaciones y reseñas; no elimina relaciones ajenas.
+- Los agregados de reseñas (`ratingAvg`, `reviewCount`) se recalculan al finalizar el seed.
+- La migración de Fase 7 conserva las etiquetas históricas de amenidades y las normaliza en `Amenity`/`HotelAmenity`.
+
+## Pruebas
+
+Las suites unitarias y E2E se ejecutan con Vitest. Las E2E usan PostgreSQL real; revisa `test/*.e2e-spec.ts` para los flujos de hoteles, reseñas, habitaciones, fotos, filtros avanzados y autenticación. El cliente Prisma debe estar generado (`npm install` ejecuta `prisma generate`).
+
+## Observabilidad
+
+El proyecto integra `@nestjs/observe` en [src/app.module.ts](src/app.module.ts). Sin `OBSERVE_APP_KEY` y `OBSERVE_APP_SECRET` no envía telemetría. Para conectarlo:
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npx @nestjs/observe link
 ```
 
-## Deployment
+## Documentación
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+- [README raíz](../README.md): visión general, instalación y decisiones del proyecto.
+- [README frontend](../frontend/README.md): experiencia pública, administración y flujos Angular.
+- [Plan de implementación](../docs/implementation-plan.md): alcance, decisiones, notas históricas y pendientes.
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## Despliegue de demo
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+El backend está preparado para Render mediante el [Blueprint raíz](../render.yaml): build con migraciones, seed inicial y variables de entorno declaradas. El frontend se despliega en Vercel y la base en Neon; el proceso completo, las variables y la configuración cross-site (`SameSite=none`) están documentados en el [README raíz](../README.md#despliegue-de-demo-vercel--render--neon--cloudinary).
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## Pendientes de cierre
 
-## Observability
-
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
-
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
-
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
-
-This project is already instrumented. To connect it, run this and approve the code it prints at [observe.nestjs.com/link](https://observe.nestjs.com/link) - signing up for free if you have no account:
-
-```bash
-$ npx @nestjs/observe link
-```
-
-It writes the app key and secret into `.env` and makes every `nest start` script (`start`, `start:dev`, `start:debug`) load it. In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment instead.
-
-Or do it by hand: create an application and an API key at [observe.nestjs.com](https://observe.nestjs.com), and set the pair as `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment the app runs in.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- Seguridad transversal: Helmet, límite de body, rate limiting, `requestId` y errores uniformes.
+- Validación de variables de entorno al arranque.
+- Health/readiness y Swagger/OpenAPI.
+- Ejecutar y verificar el despliegue real en Render/Vercel/Neon.
+- Revisar protección CSRF/Origin de refresh/logout con la cookie cross-site.

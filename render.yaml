@@ -1,0 +1,60 @@
+services:
+  - type: web
+    name: nts-hotels-api
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci --include=dev && npm run build && npx prisma migrate deploy
+    startCommand: npm run start:prod
+    # Ejecuta el seed una sola vez tras el primer despliegue exitoso. Los
+    # valores SEED_* no son necesarios en runtime; puedes cambiarlos o dejar
+    # los valores por defecto de desarrollo para la demo.
+    initialDeployHook: npm run db:seed
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_EXPIRES_IN
+        value: 15m
+      - key: JWT_SECRET
+        generateValue: true
+      - key: REFRESH_TOKEN_TTL_DAYS
+        value: "30"
+      # Frontend y backend están en dominios distintos (Vercel y Render).
+      - key: REFRESH_COOKIE_SAMESITE
+        value: none
+      - key: PASSWORD_RESET_CODE_TTL_MINUTES
+        value: "10"
+      - key: PASSWORD_RESET_CODE_MAX_ATTEMPTS
+        value: "5"
+      - key: PASSWORD_RESET_CODE_COOLDOWN_SECONDS
+        value: "60"
+      - key: IMAGE_UPLOAD_MAX_FILE_SIZE_MB
+        value: "5"
+      - key: IMAGE_UPLOAD_ALLOWED_MIME_TYPES
+        value: image/jpeg,image/png,image/webp
+      - key: CLOUDINARY_FOLDER
+        value: nts-hotels
+      # El seed de la primera demo los usa; define contraseñas para no dejar
+      # las credenciales de desarrollo en un sitio público.
+      - key: SEED_ADMIN_EMAIL
+        value: admin@nts.local
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_USER_EMAIL
+        value: user@nts.local
+      - key: SEED_USER_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM_EMAIL
+        sync: false

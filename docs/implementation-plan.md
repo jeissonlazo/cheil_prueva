@@ -1,7 +1,14 @@
 # Plan de implementación — Gestión de hoteles (Development Test NTS)
 
-> **Estado:** propuesta lista para ejecutar.
+> **Estado:** plan vivo. El alcance funcional de las Fases 1–7 está implementado y probado; quedan pendientes de cierre la seguridad transversal, health/readiness, Swagger/OpenAPI y la ejecución real del despliegue. Los README raíz, de backend y de frontend ya están alineados con el alcance actual. Las notas históricas de este documento se conservan, pero las decisiones vigentes son las de esta sección y las de §2 y §3.
 > **Base:** [enunciado original](../Development%20Test.pdf), [arquitectura backend](./nts_backend_architecture_requirements.md), [arquitectura frontend](./nts_frontend_architecture_best_practices.md), [reglas de negocio, API, seguridad y errores](./nts_business_rules_api_security_availability_errors.md).
+>
+> **Decisiones confirmadas por el usuario:**
+> - **Stack:** se mantiene Node.js + NestJS; no se migra a .NET Core.
+> - **Autenticación:** se mantiene el alcance actual: login, registro público (`USER`), logout, refresh token en cookie `HttpOnly` y recuperación de contraseña.
+> - **Fotografías:** Cloudinary con subida directa firmada desde el navegador; el backend firma y registra los metadatos.
+> - **Reservas:** fuera de v1. La consulta de disponibilidad es informativa y no garantiza inventario.
+> - **Despliegue de demo:** frontend Angular en Vercel, backend NestJS en Render, PostgreSQL en Neon y Cloudinary. La configuración de repositorio está preparada en `frontend/vercel.json` y `render.yaml`; Docker/Compose no es necesario para esta ruta.
 
 ## 1. Contexto y punto de partida
 
@@ -19,34 +26,37 @@ Los tres documentos complementarios amplían el alcance y proponen el stack **An
 
 | Tema | Decisión |
 | --- | --- |
-| Stack backend | **NestJS + TypeScript + PostgreSQL + Prisma** (sustituye .NET Core). |
-| Alcance funcional | **Ampliado sin reservas**: hoteles, fotos, tipos de habitación, unidades físicas, disponibilidad por fechas, reseñas individuales y calificación calculada. |
+| Stack backend | **Node.js + NestJS + TypeScript + PostgreSQL + Prisma**; aceptado explícitamente, no se migra a .NET Core. |
+| Alcance funcional | **Ampliado sin reservas**: hoteles, fotos con Cloudinary, tipos de habitación, unidades físicas, disponibilidad por fechas, reseñas individuales y calificación calculada. |
+| Autenticación | Login, registro público (`USER`), logout, refresh token en cookie `HttpOnly` y recuperación de contraseña. |
+| Fotografías | Cloudinary con subida directa firmada; no hay almacenamiento local ni S3 en v1. |
+| Reservas | Fuera de v1; la disponibilidad es informativa. |
+| Despliegue de demo | Vercel (frontend) + Render (backend) + Neon (PostgreSQL) + Cloudinary (fotos); configuración declarada en el repositorio. |
 | Entregable de este plan | `docs/implementation-plan.md`. |
 
-> ⚠️ **Riesgo crítico:** el PDF original exige .NET Core y el proyecto usará NestJS. Según la advertencia del documento de reglas (§12), se debe **confirmar con el evaluador** que la sustitución es aceptable. Si .NET fuera obligatorio, el contrato OpenAPI, las reglas de negocio y el diseño de datos de este plan siguen siendo reutilizables; solo cambia la implementación del backend.
+> **Riesgo de stack cerrado:** el usuario confirmó que Node.js + NestJS es aceptable. No se requiere migración a .NET Core ni se continúa tratando la sustitución como riesgo crítico.
 
 ## 3. Alcance funcional
 
 ### 3.1 Incluido
 
-- **Autenticación administrativa:** login con email/contraseña, JWT de acceso corto, rol `ADMIN`; usuario seed sin rol admin para validar `403`. Sin registro público de administradores.
+- **Autenticación:** login con email/contraseña, JWT de acceso corto, `ADMIN` para operaciones administrativas y `USER` para el registro público; el seed crea un usuario no-admin para validar `403`. Incluye refresh token en cookie `HttpOnly`, logout y recuperación de contraseña por código.
 - **CRUD de hoteles (admin):** crear, listar (incluye inactivos), ver detalle, editar parcialmente, activar/desactivar y eliminar físicamente.
-- **Fotografías por URL:** alta, edición y baja; máximo una principal por hotel; validación de esquema `http/https`.
+- **Fotografías:** Cloudinary con subida directa firmada desde el navegador; el backend firma y registra los metadatos. Alta, edición, principal, orden y baja; máximo una principal por hotel.
 - **Calificación:** promedio de todas las reseñas individuales registradas; **no editable** directamente por el administrador; sin reseñas → `rating: null`, `reviewCount: 0`. Los usuarios autenticados pueden crear/actualizar/eliminar su propia reseña; no hay moderación de reseñas en v1.
-- **Catálogo público (solo hoteles `ACTIVE`):** búsqueda parcial por nombre (insensible a mayúsculas), rango de calificación, orden por nombre/calificación, paginación y orden estable; todo en backend/PostgreSQL.
+- **Catálogo público (solo hoteles `ACTIVE`):** búsqueda parcial por nombre (insensible a mayúsculas), rango de calificación, filtros avanzados de precio/categoría/servicios/tipos/puntuación, orden por nombre/ciudad/calificación y paginación estable; todo en backend/PostgreSQL.
 - **Habitaciones:** CRUD administrativo de tipos de habitación (`RoomType`) y unidades físicas (`RoomUnit`); número de habitación único dentro del hotel; unidades fuera de servicio no disponibles.
 - **Disponibilidad por fechas:** `GET` público y administrativo con `checkIn`/`checkOut` (`YYYY-MM-DD`, intervalo semiabierto `[checkIn, checkOut)`), `guests`, capacidad y unidades activas; **solo lectura e informativa** (sin reservas, no garantiza inventario hasta una futura confirmación).
-- **Transversales:** Swagger/OpenAPI, validación global de DTOs, formato uniforme de errores, `requestId`, logs estructurados, health/readiness, Helmet, CORS restrictivo, rate limit en login, manejo seguro de secretos.
+- **Transversales (pendientes de cierre):** Swagger/OpenAPI, formato uniforme de errores, `requestId`, logs estructurados, health/readiness, Helmet, rate limit y límites explícitos de body. Ya están implementados la validación global de DTOs y CORS restrictivo.
 - **Frontend Angular:** landing/catálogo, detalle con tipos y búsqueda de disponibilidad, login, panel admin (listado, formulario de hotel con secciones General/Fotos/Tipos/Unidades), guards, interceptor, estados loading/empty/success/error, responsive y accesibilidad.
-- **Calidad y entrega:** Prisma migrations + seed, Docker Compose, pruebas unitarias/integración/E2E, README, repositorio público.
+- **Calidad y entrega:** Prisma migrations + seed, pruebas unitarias/E2E y README raíz/backend/frontend implementados. La configuración de despliegue Vercel/Render está preparada; falta ejecutar y verificar el despliegue real. Docker/Compose queda como alternativa opcional, no como requisito de la demo.
 
 ### 3.2 Excluido (fuera de alcance v1)
 
 - Reservas, confirmación, cancelación, retenciones, pagos, tarifas por temporada, políticas de cancelación, check-in/out operativo.
 - Moderación de reseñas y edición/eliminación de reseñas ajenas por parte de ADMIN.
-- Carga binaria/almacenamiento de imágenes (solo URLs externas).
-- Refresh tokens y logout con revocación (v1 solo access token; se podrá añadir después).
-- Gestión de cuentas de usuario / registro público.
+- Almacenamiento de imágenes propio (local/S3): las fotografías se gestionan con Cloudinary.
+- Panel de administración de cuentas de usuario. El registro público y la recuperación de contraseña sí forman parte del alcance actual.
 - Elasticsearch, Redis, caché distribuida, microservicios, Kubernetes.
 - Edición manual de la calificación.
 
@@ -69,7 +79,9 @@ Los documentos no siempre coinciden; la implementación usará las siguientes co
 | DTOs | Separados para crear, actualizar, consultar y responder; nunca exponer entidades Prisma. |
 | Precio | `basePrice` + `currency` (ISO 4217, default `COP`) incluidos en `RoomType`. |
 | Zona horaria | Campo `timezone` (IANA) en `Hotel` para validar `checkIn >= hoy`; default propuesto `America/Bogota` (a confirmar). |
-| Token en frontend | Bearer en `Authorization`; token en memoria + `sessionStorage` para sobrevivir recarga; se documenta el riesgo XSS y la alternativa HttpOnly cookie + CSRF (a confirmar). |
+| Autenticación | Login, registro público (`USER`), logout, refresh y recuperación de contraseña. Access token Bearer en memoria + `sessionStorage`; refresh token en cookie `HttpOnly`, `Secure` en producción y `SameSite` configurable (`lax` por defecto). |
+| Fotos | Cloudinary con subida directa firmada; el API Secret nunca sale del backend. Sin almacenamiento local/S3 en v1. |
+| Reservas | Sin reservas en v1; la disponibilidad es informativa. |
 | Idioma | UI y mensajes legibles en español; `code` de error estable en inglés. |
 
 ## 5. Arquitectura de la solución
@@ -98,14 +110,14 @@ Módulos NestJS y responsabilidades:
 | Módulo | Responsabilidad |
 | --- | --- |
 | `DatabaseModule` | Ciclo de vida del cliente Prisma. |
-| `ConfigModule` | Configuración por entorno y validación de variables obligatorias al iniciar. |
-| `AuthModule` | Login, emisión/validación de JWT, estrategia Passport. |
+| `ConfigModule` | Configuración por entorno; validación de variables obligatorias pendiente de cierre. |
+| `AuthModule` | Login, registro público, refresh/logout, recuperación de contraseña, emisión/validación de JWT y estrategia Passport. |
 | `UsersModule` | Consulta de usuarios para autenticación; sin endpoints de gestión en v1. |
 | `HotelsModule` | CRUD de hoteles, estado, eliminación física, fotos y listado público. |
 | `RoomsModule` | Tipos de habitación, unidades físicas y cálculo de disponibilidad. |
 | `ReviewsModule` | CRUD de la reseña propia, listado público paginado, cálculo transaccional de `ratingAvg` y `reviewCount`. |
-| `HealthModule` | `/api/health` y `/api/health/ready`. |
-| `Common` | Guards (`JwtAuthGuard`, `RolesGuard`), decoradores (`@Roles`, `@CurrentUser`), filtro global de excepciones, interceptor/middleware de `requestId`, pipe de validación, interceptores de logging. |
+| `HealthModule` | `/api/health` y `/api/health/ready` (pendiente de implementar). |
+| `Common` | Guards (`JwtAuthGuard`, `RolesGuard`) y decoradores (`@Roles`, `@CurrentUser`) implementados; filtro global de excepciones, `requestId` e interceptores de logging pendientes. |
 
 Capas: **Presentación** (controllers, guards, pipes, interceptores) → **Aplicación** (services/casos de uso) → **Dominio** (reglas en servicios bien delimitados) → **Infraestructura** (PrismaService y repositorios). Los controllers no contienen reglas de negocio ni SQL; los services no dependen de objetos HTTP; el acceso a datos queda encapsulado.
 
@@ -138,14 +150,15 @@ backend/
 └── README.md
 ```
 
-Transversal del backend:
+Transversal del backend (estado actual):
 
-1. `ValidationPipe` global con `whitelist: true`, `forbidNonWhitelisted: true`, `transform: true`.
-2. Filtro global de excepciones → formato estándar de error con `requestId`.
-3. `requestId` por petición: se acepta uno del cliente solo si cumple formato/longitud (UUID); si no, se genera; se propaga a logs, al header `X-Request-Id` y al cuerpo de error.
-4. Logger estructurado (Pino o logger Nest) con `timestamp`, `level`, `message`, `requestId`, `method`, `path`, `statusCode`, `durationMs`, `userId`, `errorCode`; sin contraseñas, tokens, cookies ni payloads de login.
-5. Seguridad HTTP: Helmet, CORS por orígenes configurados, límite de tamaño de request, rate limit en login (`429`), HTTPS en producción.
-6. Configuración validada al arranque; `.env` fuera de Git y `.env.example` ficticio.
+1. `ValidationPipe` global con `whitelist: true`, `forbidNonWhitelisted: true`, `transform: true` — implementado.
+2. CORS por orígenes configurados — implementado.
+3. Filtro global de excepciones → formato estándar de error con `requestId` — pendiente.
+4. `requestId` por petición: se acepta uno del cliente solo si cumple formato/longitud (UUID); si no, se genera; se propaga a logs, al header `X-Request-Id` y al cuerpo de error — pendiente.
+5. Logger estructurado (Pino o logger Nest) con `timestamp`, `level`, `message`, `requestId`, `method`, `path`, `statusCode`, `durationMs`, `userId`, `errorCode`; sin contraseñas, tokens, cookies ni payloads de login — pendiente.
+6. Seguridad HTTP: Helmet, límite de tamaño de request, rate limit (`429`) y HTTPS en producción — Helmet, límites y rate limit pendientes.
+7. Configuración validada al arranque; `.env` fuera de Git y `.env.example` ficticio — `.env` y su ejemplo existen; validación al arranque pendiente.
 
 ### 5.3 Frontend — feature-based (Angular standalone)
 
@@ -171,7 +184,7 @@ frontend/src/app/
 ```
 
 - **UI:** Spartan UI como base de componentes interactivos; Tailwind para layout/responsive/utilidades; **BEM** para estilos propios. Verificar en la documentación vigente y en la versión instalada nombres de imports, selectores y comandos; fijar versiones compatibles en el lockfile.
-- **Rutas:** `/` (landing + catálogo), `/hotels/:id` (detalle), `/login`, `/admin` (dashboard, `ADMIN`), `/admin/hotels`, `/admin/hotels/new`, `/admin/hotels/:id/edit`. Lazy loading por feature y `adminGuard` en rutas administrativas.
+- **Rutas:** `/` (portada), `/hotels` (catálogo), `/hotels/:id` (detalle), `/login`, `/register`, `/forgot-password`, `/reset-password`, `/admin` (dashboard, `ADMIN`), `/admin/hotels`, `/admin/hotels/new`, `/admin/hotels/:id/edit`. Lazy loading por feature y guards de autenticación/rol en rutas administrativas.
 - **Estado:** Signals para estado local/derivado; RxJS para HTTP, cancelación y composición; sin NgRx. Cada vista maneja `loading`, `success`, `empty`, `error` (con reintento cuando aplique).
 - **Sincronización de contratos:** modelos TypeScript alineados con OpenAPI; se recomienda generarlos desde `/api-json` (p. ej. `openapi-typescript`) como script, con fallback manual si el tiempo no lo permite.
 
@@ -190,7 +203,7 @@ frontend/src/app/
 
 | Entidad | Campos clave | Reglas |
 | --- | --- | --- |
-| `User` | `id` UUID, `email` único (≤180), `passwordHash`, `role` (`USER`/`ADMIN`), `isActive`, timestamps | Sin registro público. Seed crea admin y un usuario no-admin para probar `403`. |
+| `User` | `id` UUID, `email` único (≤180), `passwordHash`, `role` (`USER`/`ADMIN`), `isActive`, timestamps | Registro público habilitado con rol `USER`; el seed crea admin y un usuario no-admin para probar `403`. No hay endpoints de gestión de usuarios en v1. |
 | `Hotel` | `id` UUID, `name` (1–150, trim), `description` (opcional), `address` (≤250), `city` (≤100), `country` (≤100), `timezone` IANA, `status` (`ACTIVE`/`INACTIVE`), `ratingAvg` (nullable), `reviewCount` (default 0), timestamps | Nombre obligatorio; duplicados permitidos (UUID distinto); `rating` no editable; público solo `ACTIVE`. |
 | `HotelPhoto` | `id`, `hotelId`, `url`, `altText?`, `sortOrder`, `isPrimary`, timestamps | Máximo una principal por hotel; solo `http/https`. |
 | `HotelReview` | `id`, `hotelId`, `userId`, `rating` (entero 1–5), `comment?`, timestamps | Unique `(hotelId, userId)`; FK en cascada a `Hotel` y `User`; todas las reseñas cuentan; endpoints propios de Fase 6 y sin moderación en v1. |
@@ -208,7 +221,7 @@ frontend/src/app/
 > - Eliminar un tipo con unidades devuelve `409`. `checkIn` no anterior a hoy se valida con la fecha local del servidor mientras `Hotel` no tenga `timezone`.
 
 > **Actualización Fase 5 (implementada):**
-> - `Hotel` añade `ratingAvg` (nullable) y `reviewCount` (default 0), expuestos como `rating` y `reviewCount` en la respuesta. Sin reseñas, `rating` es `null` y `reviewCount` es 0; el módulo de reseñas y los filtros/orden por calificación siguen pendientes.
+> - `Hotel` añade `ratingAvg` (nullable) y `reviewCount` (default 0), expuestos como `rating` y `reviewCount` en la respuesta. Sin reseñas, `rating` es `null` y `reviewCount` es 0. **Nota histórica:** el módulo de reseñas y los filtros/orden por calificación se completaron en las Fases 6 y 7; ver las actualizaciones siguientes.
 > - La respuesta de hotel (listado y detalle) añade `primaryPhotoUrl` con la foto principal o `null`. Se calcula incluyendo la relación `photos` en la misma consulta, sin N+1.
 > - Migración aplicada: `20261215190000_hotel_rating_review_count`. El seed no asigna calificaciones artificiales.
 > - `Hotel` sigue sin `timezone`; la disponibilidad mantiene la validación con la fecha local del servidor.
@@ -404,50 +417,66 @@ CREATE UNIQUE INDEX hotel_photos_one_primary
 
 | Método | Endpoint | Acceso | Descripción |
 | --- | --- | --- | --- |
-| POST | `/api/v1/auth/login` | Público (rate limit) | Valida email/contraseña y devuelve access token JWT (`sub`, `role`, `iat`, `exp`) + usuario. Mensaje de error genérico. |
+| POST | `/api/v1/auth/register` | Público | Registro de usuario `USER`; devuelve access token y cookie de refresh. |
+| POST | `/api/v1/auth/login` | Público | Valida email/contraseña y devuelve access token JWT (`sub`, `role`, `jti`, `iat`, `exp`) + usuario y cookie de refresh. |
+| POST | `/api/v1/auth/refresh` | Público con cookie | Renueva el access token, rota el refresh token y actualiza la cookie. |
+| POST | `/api/v1/auth/logout` | Público con cookie | Revoca el refresh presentado y borra la cookie. |
+| POST | `/api/v1/auth/forgot-password` | Público | Solicita un código de recuperación; respuesta genérica. |
+| POST | `/api/v1/auth/verify-reset-code` | Público | Valida el código antes de cambiar la contraseña. |
+| POST | `/api/v1/auth/reset-password` | Público | Cambia la contraseña y revoca las sesiones del usuario. |
+| GET | `/api/v1/auth/me` | Autenticado | Devuelve el usuario de la sesión actual. |
 
-*(Refresh/logout no forman parte de v1.)*
+*Los endpoints están implementados; el rate limiting sigue pendiente de cierre.*
 
 **Hoteles públicos**
 
 | Método | Endpoint | Acceso | Descripción |
 | --- | --- | --- | --- |
-| GET | `/api/v1/hotels` | Público | Lista/filtra/ordena/pagina hoteles `ACTIVE`. |
+| GET | `/api/v1/hotels` | Público | Lista/filtra/ordena/pagina hoteles `ACTIVE`. Incluye búsqueda, fechas, filtros de calificación y filtros avanzados de Fase 7. |
+| GET | `/api/v1/hotels/cities` | Público | Ciudades distintas de hoteles activos. |
+| GET | `/api/v1/hotels/filter-options` | Público | Rango de precios, servicios filtrables y umbrales del panel. |
+| GET | `/api/v1/hotels/amenity-catalog` | ADMIN | Catálogo completo de servicios, incluidos los heredados. |
 | GET | `/api/v1/hotels/:id` | Público | Detalle con fotos; `404` si inactivo o inexistente (sin revelar cuál). |
 | GET | `/api/v1/hotels/:id/room-types` | Público | Tipos de habitación activos del hotel activo. |
 | GET | `/api/v1/hotels/:id/availability` | Público | Disponibilidad informativa por fechas y huéspedes. |
+| GET | `/api/v1/hotels/:hotelId/photos` | Público/ADMIN | Fotos del hotel; el público solo ve hoteles activos. |
+| GET/POST | `/api/v1/hotels/:hotelId/reviews` | Público/Autenticado | Listado paginado de reseñas y upsert de la reseña propia. |
+| GET/DELETE | `/api/v1/hotels/:hotelId/reviews/me` | Autenticado | Consulta y eliminación de la reseña propia. |
 
 **Administración — hoteles**
 
 | Método | Endpoint | Acceso | Descripción |
 | --- | --- | --- | --- |
-| GET | `/api/v1/admin/hotels` | ADMIN | Listado administrativo (incluye inactivos; filtro `status`). |
-| POST | `/api/v1/admin/hotels` | ADMIN | Crea hotel (`201`). |
-| GET | `/api/v1/admin/hotels/:id` | ADMIN | Detalle administrativo con fotos, tipos y unidades. |
-| PATCH | `/api/v1/admin/hotels/:id` | ADMIN | Actualización parcial. |
-| PATCH | `/api/v1/admin/hotels/:id/status` | ADMIN | Activar/desactivar (`{ status }`). |
-| DELETE | `/api/v1/admin/hotels/:id` | ADMIN | Eliminación física (`204`). |
+| GET | `/api/v1/hotels` | ADMIN | Listado administrativo (incluye inactivos; filtro `status`). |
+| POST | `/api/v1/hotels` | ADMIN | Crea hotel (`201`). |
+| GET | `/api/v1/hotels/:id` | ADMIN | Detalle administrativo con fotos, tipos y unidades. |
+| PATCH | `/api/v1/hotels/:id` | ADMIN | Actualización parcial. |
+| PATCH | `/api/v1/hotels/:id/status` | ADMIN | Activar/desactivar (`{ status }`). |
+| DELETE | `/api/v1/hotels/:id` | ADMIN | Eliminación física (`204`). |
 
 **Administración — fotografías**
 
 | Método | Endpoint | Acceso | Descripción |
 | --- | --- | --- | --- |
-| POST | `/api/v1/admin/hotels/:id/photos` | ADMIN | Alta de foto por URL (`201`). |
-| PATCH | `/api/v1/admin/hotels/:id/photos/:photoId` | ADMIN | Edita URL, texto alternativo, orden o principal. |
-| DELETE | `/api/v1/admin/hotels/:id/photos/:photoId` | ADMIN | Baja de foto (`204`). |
+| POST | `/api/v1/hotels/:hotelId/photos/upload-signature` | ADMIN | Firma temporal para subir directamente a Cloudinary. |
+| POST | `/api/v1/hotels/:hotelId/photos` | ADMIN | Registra los metadatos de una imagen ya subida a Cloudinary (`201`). |
+| PATCH | `/api/v1/hotels/:hotelId/photos/:photoId/primary` | ADMIN | Marca la foto como principal. |
+| PATCH | `/api/v1/hotels/:hotelId/photos/:photoId` | ADMIN | Edita texto alternativo u orden. |
+| DELETE | `/api/v1/hotels/:hotelId/photos/:photoId` | ADMIN | Baja de foto (`204`). |
 
 **Administración — habitaciones**
 
 | Método | Endpoint | Acceso | Descripción |
 | --- | --- | --- | --- |
-| POST | `/api/v1/admin/hotels/:id/room-types` | ADMIN | Crea tipo de habitación. |
-| PATCH | `/api/v1/admin/hotels/:id/room-types/:roomTypeId` | ADMIN | Edita tipo de habitación. |
-| DELETE | `/api/v1/admin/hotels/:id/room-types/:roomTypeId` | ADMIN | Elimina tipo y sus unidades (`204`). |
-| POST | `/api/v1/admin/room-types/:roomTypeId/units` | ADMIN | Crea unidad física. |
-| PATCH | `/api/v1/admin/room-units/:unitId` | ADMIN | Edita número/estado de la unidad. |
-| GET | `/api/v1/admin/hotels/:id/availability` | ADMIN | Inventario y disponibilidad para administración. |
+| POST | `/api/v1/hotels/:hotelId/room-types` | ADMIN | Crea tipo de habitación. |
+| PATCH | `/api/v1/hotels/:hotelId/room-types/:roomTypeId` | ADMIN | Edita tipo de habitación. |
+| DELETE | `/api/v1/hotels/:hotelId/room-types/:roomTypeId` | ADMIN | Elimina tipo y sus unidades (`204`). |
+| POST | `/api/v1/hotels/:hotelId/room-units` | ADMIN | Crea unidad física. |
+| PATCH | `/api/v1/hotels/:hotelId/room-units/:unitId` | ADMIN | Edita número/estado de la unidad. |
+| DELETE | `/api/v1/hotels/:hotelId/room-units/:unitId` | ADMIN | Elimina unidad (`204`). |
+| GET | `/api/v1/hotels/:hotelId/availability` | Público/ADMIN | Disponibilidad; el público solo ve hoteles activos. |
 
-**Infraestructura / documentación**
+**Infraestructura / documentación (pendiente de implementar)**
 
 | Método | Endpoint | Acceso | Descripción |
 | --- | --- | --- | --- |
@@ -472,14 +501,14 @@ Público `GET /api/v1/hotels`:
 
 - Parámetros desconocidos o inválidos → `400` (`VALIDATION_ERROR`), sin corregirlos silenciosamente.
 - Endpoint público no acepta `status` (no permite consultar inactivos).
-- Admin `GET /api/v1/admin/hotels` añade `status` (`ACTIVE`/`INACTIVE`) y admite los mismos filtros/orden/paginación.
+- Admin usa `GET /api/v1/hotels` con `status` (`ACTIVE`/`INACTIVE`) y admite los mismos filtros/orden/paginación; no existe el prefijo `/api/v1/admin/...`.
 - Orden estable: criterio principal + `id`; en `rating`, hoteles sin reseñas al final en ambos sentidos.
 
 > **Actualización Fase 5 (contrato implementado):**
 > - `GET /api/v1/hotels` acepta `search`, `city` (coincidencia parcial insensible a mayúsculas), `sortBy` (`name`, `city`, `createdAt`), `sortOrder` (`asc`, `desc`), `page` y `limit` (máximo 50). Por defecto: `sortBy=name`, `sortOrder=asc`, con desempate por `id`.
 > - `status` solo lo usa el ADMIN en la API; sin token el backend siempre restringe a `ACTIVE`. El catálogo público envía además `status=ACTIVE` para que una sesión ADMIN tampoco muestre inactivos.
 > - Nuevo endpoint público `GET /api/v1/hotels/cities`: ciudades distintas de hoteles activos, ordenadas.
-> - En Fase 5 no se implementaron `minRating`, `maxRating`, `sortBy=rating` ni filtro por precio. El filtro/orden por calificación se incorporó en Fase 6 y el filtro por precio en Fase 7 (ver notas siguientes).
+> - En Fase 5 no se implementaron `minRating`, `maxRating`, `sortBy=rating` ni filtro por precio; se incorporaron en las Fases 6 y 7 (ver notas siguientes). No es una brecha vigente.
 > - Los endpoints administrativos siguen bajo `/api/v1/hotels` (no existe el prefijo `/api/v1/admin/...`).
 
 > **Actualización búsqueda avanzada (implementada):**
@@ -487,7 +516,7 @@ Público `GET /api/v1/hotels`:
 > - El filtro de disponibilidad se calcula sobre todos los hoteles candidatos antes de paginar, para que `totalItems` y `totalPages` sean correctos. No se hace una consulta por hotel para obtener la portada.
 > - `GET /api/v1/hotels/:id/availability` acepta `rooms` (default 1) y la respuesta incluye `rooms`. Regla v1: capacidad por habitación `ceil(guests / rooms)` y `rooms` unidades disponibles de un mismo tipo; no se combinan tipos.
 > - La portada sigue enviando por defecto `propertyType=HOTEL`; desde la Fase 7 el catálogo `/hotels` sin tipo no preselecciona ninguno y muestra todos los alojamientos activos, mientras la URL legada con `propertyType` se sigue interpretando. El campo Destino se apoya en las ciudades activas de `/hotels/cities` y también acepta el nombre de un hotel.
-> - En la actualización de búsqueda seguían fuera de alcance los filtros por precio y calificación, las reseñas y la comparación de precios/opiniones; el texto de portada se ajustó a las capacidades reales. Las reseñas y el filtro/orden por calificación se implementaron en Fase 6 y los filtros de precio, categoría, servicios y puntuación en Fase 7.
+> - En la actualización de búsqueda seguían fuera de alcance los filtros por precio y calificación, las reseñas y la comparación de precios/opiniones; el texto de portada se ajustó a las capacidades reales. Las reseñas y el filtro/orden por calificación se implementaron en Fase 6 y los filtros de precio, categoría, servicios y puntuación en Fase 7. La comparación de precios/opiniones entre hoteles sigue fuera de alcance.
 
 > **Actualización tarjeta pública (implementada):**
 > - La respuesta de hotel añade `amenities` (texto), `priceFrom` (número o `null`) y `currency` (código ISO o `null`). `priceFrom` es el menor `basePrice` entre los tipos `ACTIVE` del hotel; no depende de las fechas de la búsqueda.
@@ -584,10 +613,10 @@ Nunca incluir SQL, stack trace, secretos, tokens ni rutas internas.
 ## 8. Seguridad y operación
 
 - **Contraseñas:** Argon2id (preferido) o bcrypt con coste adecuado; nunca devueltas ni registradas.
-- **JWT:** secreto robusto de entorno, expiración 10–15 min, claims mínimos `sub`/`role`/`iat`/`exp`, validación de firma y expiración; roles nunca aceptados del cliente.
+- **JWT:** secreto robusto de entorno, expiración 10–15 min, claims mínimos `sub`/`role`/`iat`/`exp` + `jti` único, validación de firma y expiración; roles nunca aceptados del cliente.
 - **Autorización:** guards de autenticación + rol en NestJS; denegar por defecto; `GET` públicos y escrituras solo `ADMIN`.
 - **Validación y XSS:** DTOs estrictos, límites de longitud y payload, URLs `http/https`, Prisma/SQL parametrizado; Angular escapa por defecto, sin `innerHTML` ni `bypassSecurityTrust` con datos no confiables.
-- **Red:** CORS solo para orígenes configurados (sin `origin: *` con credenciales), Helmet, rate limit en login (`429`), HTTPS en despliegues.
+- **Red:** CORS solo para orígenes configurados (sin `origin: *` con credenciales) ya implementado; Helmet, rate limit (`429`) y límite de body siguen pendientes. HTTPS en despliegues.
 - **Secretos y entornos:** `.env` fuera de Git, `.env.example` ficticio, validación de variables obligatorias al inicio; `development`, `test`, `production`.
 
 Variables de entorno (backend):
@@ -601,9 +630,9 @@ JWT_EXPIRES_IN=15m
 CORS_ORIGIN=http://localhost:4200
 ```
 
-- **Logs:** estructurados, con `requestId`; sin tokens/contraseñas/cookies/datos personales innecesarios.
-- **Health/readiness:** `/api/health` y `/api/health/ready` sin exponer hosts ni credenciales.
-- **Docker Compose:** `postgres` (5432, volumen persistente, healthcheck), `backend` (3000, depende de postgres healthy), `frontend` opcional (4200). Build reproducible con lockfile; migraciones y seed documentados.
+- **Logs:** estructurados, con `requestId`; sin tokens/contraseñas/cookies/datos personales innecesarios — pendiente.
+- **Health/readiness:** `/api/health` y `/api/health/ready` sin exponer hosts ni credenciales — pendiente.
+- **Despliegue de demo:** frontend Angular en Vercel (salida `dist/frontend/browser`, SPA rewrites), backend NestJS en Render (`render.yaml`, build con migraciones, seed inicial, `SameSite=none` y CORS restringido al dominio de Vercel), PostgreSQL en Neon y fotos en Cloudinary. La configuración de repositorio está lista; la ejecución y verificación en las cuentas reales siguen pendientes. Docker/Compose queda como alternativa opcional.
 
 ## 9. Frontend: detalle funcional
 
@@ -611,9 +640,13 @@ CORS_ORIGIN=http://localhost:4200
 
 | Ruta | Perfil | Pantalla |
 | --- | --- | --- |
-| `/` | Público | Landing/catálogo: hero breve, filtros, grid de hoteles, paginación. |
-| `/hotels/:id` | Público | Detalle: fotos, datos, tipos de habitación y búsqueda de disponibilidad. |
-| `/login` | Público | Login de administrador. |
+| `/` | Público | Portada con buscador, destacados y acceso al catálogo. |
+| `/hotels` | Público | Catálogo con panel de filtros, orden, paginación y estados. |
+| `/hotels/:id` | Público | Detalle: fotos, datos, tipos de habitación, disponibilidad y reseñas. |
+| `/login` | Público | Login para usuarios `USER` y `ADMIN`. |
+| `/register` | Público | Registro de usuario `USER`. |
+| `/forgot-password` | Público | Solicitud y verificación del código de recuperación. |
+| `/reset-password` | Público | Cambio de contraseña con el código verificado. |
 | `/admin` | ADMIN | Dashboard. |
 | `/admin/hotels` | ADMIN | Listado administrativo (incluye inactivos) con acciones. |
 | `/admin/hotels/new` | ADMIN | Crear hotel. |
@@ -621,22 +654,22 @@ CORS_ORIGIN=http://localhost:4200
 
 ### 9.2 Componentes y comportamiento
 
-- **Catálogo público:** `HotelSearchBarComponent` (pestañas por tipo, destino, fechas, adultos/niños/habitaciones) y controles de calificación mínima/máxima y orden por nombre/ciudad/calificación/recientes, sincronizados con la URL; paginación de servidor y estados loading/empty/error. Sin debounce: la búsqueda se aplica al pulsar Buscar.
+- **Catálogo público:** `HotelSearchBarComponent` (destino, fechas y huéspedes en el catálogo; la portada conserva pestañas de tipo), `HotelFiltersComponent` lateral/móvil con precio, categoría, puntuación, servicios y tipos, y orden por nombre/ciudad/calificación/recientes. Filtros sincronizados con la URL, panel modal en móvil, reset total y paginación de servidor con estados loading/empty/error. Sin debounce: la búsqueda se aplica al pulsar Buscar.
 - **Tarjeta de hotel:** `HotelCardComponent` con media o placeholder “Foto del hotel”, badge de tipo, favorito local, nombre, ubicación, promedio/reseñas reales o “Sin reseñas”, amenidades, precio “Desde” y CTA “Ver hotel”.
 - **Ficha:** galería, información, tipos de habitación, disponibilidad y `HotelReviewsComponent`; el detalle recarga los agregados del hotel tras crear/editar/eliminar una reseña.
 - **Paginación:** conectada a paginación de servidor y conserva filtros activos.
 - **Estados:** `loading` (evitar dobles envíos), `success`, `empty` (sin resultados, no es error) y `error` (con reintento cuando aplique).
 - **Admin:** tabla/lista responsive (en pantallas pequeñas se transforma en tarjetas o scroll horizontal controlado), acciones editar/eliminar, confirmación antes de eliminar (`ConfirmDialogComponent`), notificaciones de éxito ("Hotel actualizado") y errores comprensibles.
 - **Formulario de hotel:** Reactive Forms tipados; secciones/tabs General, Fotos, Tipos de habitación, Unidades; se guarda por sección con operaciones API separadas; validaciones equivalentes al backend; no incluir calificación editable; deshabilitar envío mientras hay petición en curso; conservar datos ante error recuperable; mensajes junto al campo y no mostrar errores antes de interacción/intento de envío.
-- **Fotos:** vista previa, texto alternativo, orden, marcar principal y eliminar; validación de URL.
+- **Fotos:** vista previa, texto alternativo, orden, marcar principal y eliminar. La subida es directa a Cloudinary con firma temporal del backend; el API Secret nunca sale del servidor.
 - **Habitaciones:** `RoomTypeFormComponent` (nombre, descripción, capacidad, camas, precio base, moneda, activo), `RoomUnitTableComponent` (número/código, tipo, estado activa/fuera de servicio, validar duplicados dentro del hotel).
 
 ### 9.3 HTTP, errores y sesión
 
-- `PublicHotelsService` y `AdminHotelsService` separados por responsabilidad; URL base en `environment`.
-- Interceptor que adjunta el token e interceptor/función que normaliza errores al modelo `ApiError` (`statusCode`, `code`, `message`, `details?`, `requestId?`), lee `requestId` y gestiona `401` (limpiar sesión/renovar según estrategia), `403`, `404`, `409`, `429` y `5xx`/red; evitar notificaciones duplicadas si el componente maneja el error localmente.
-- `AuthService` centraliza sesión; `adminGuard` permite solo sesión válida con rol `ADMIN`; sin sesión redirige a `/login`, rol inválido redirige a acceso denegado o público. Los guards **no** sustituyen la autorización del backend.
-- Token: `Authorization: Bearer <token>`; almacenamiento en memoria (`signal`) + `sessionStorage` para recargar la pestaña; alternativa más segura (cookie `HttpOnly` + `Secure` + `SameSite` + CSRF) documentada como decisión pendiente.
+- Servicios por dominio: `HotelsService`, `HotelPhotosService`, `RoomsService`, `HotelReviewsService` y `AuthService`; URL base en `environment`.
+- Interceptor que adjunta el token y renueva con la cookie de refresh; función de normalización de errores a mensajes comprensibles. Si el backend incorpora un formato estándar con `requestId`, el frontend deberá leerlo.
+- `AuthService` centraliza sesión; `authGuard`/`roleGuard` permiten solo sesión válida y rol `ADMIN` para `/admin`; sin sesión redirige a `/login` y un `USER` en rutas admin vuelve al inicio público. Los guards **no** sustituyen la autorización del backend.
+- Token: `Authorization: Bearer <token>`; access token en memoria (`signal`) + `sessionStorage` para recargar la pestaña. El refresh token se guarda en cookie `HttpOnly`, `Secure` en producción y `SameSite` configurable; el backend lo rota y revoca en logout. Queda documentado el riesgo residual de XSS sobre `sessionStorage` y la necesidad de CSRF si se usa `SameSite=none`.
 
 ### 9.4 Accesibilidad y responsive
 
@@ -648,11 +681,12 @@ CORS_ORIGIN=http://localhost:4200
 
 | Tipo | Alcance | Herramientas |
 | --- | --- | --- |
-| Unitarias backend | Reglas de `HotelsService`, validaciones de DTO, fechas/rangos de disponibilidad, cálculo del agregado de reseñas, `RolesGuard`, login genérico | Jest |
-| Integración backend | Repositorios contra PostgreSQL de pruebas: unicidad de foto principal, `roomNumber` único por hotel, cascadas, orden con `NULLS LAST`, paginación/filtros | Jest + Prisma |
+| Unitarias backend | Reglas de `HotelsService`, validaciones de DTO, fechas/rangos de disponibilidad, cálculo del agregado de reseñas, `RolesGuard`, login genérico | Vitest |
+| Integración/E2E backend | Contra PostgreSQL real: unicidad de foto principal, `roomNumber` único por hotel, cascadas, orden con `NULLS LAST`, paginación/filtros, reseñas y filtros avanzados | Vitest + Prisma + Supertest |
 | E2E API | Endpoints, códigos HTTP, auth/permisos, formato de error, `requestId`, health/readiness | Supertest |
-| Frontend | Servicios, interceptor (401/403/404/409/429/500/red), guards, validadores de formularios, componentes y estados | Angular testing tools / runner compatible |
-| Manuales / E2E | Flujo público y administrativo completo, responsive, accesibilidad | Navegador / Playwright (opcional) |
+| Frontend | Servicios, interceptor (401/403/404/409/429/500/red), guards, validadores de formularios, componentes y estados | Vitest + Angular TestBed |
+| Manuales / E2E | Flujo público, filtros, reseñas, administración, responsive y accesibilidad | Chrome con Playwright |
+| Nota | El plan original mencionaba Jest; la implementación actual usa Vitest. | — |
 
 Casos mínimos de aceptación (backend):
 
@@ -671,7 +705,7 @@ Casos mínimos de aceptación (backend):
 Casos mínimos de aceptación (frontend):
 
 1. El catálogo muestra datos desde la API y la paginación conserva filtros activos.
-2. Búsqueda con debounce y cancelación de respuestas obsoletas.
+2. Búsqueda aplicada al pulsar Buscar y descarte de respuestas obsoletas.
 3. Estados loading, empty, success y error se muestran correctamente.
 4. Usuario no autenticado no navega a rutas admin; `adminGuard` redirige.
 5. Admin crea, edita y elimina hotel previa confirmación.
@@ -679,6 +713,8 @@ Casos mínimos de aceptación (frontend):
 7. Interfaz usable en móvil, tablet y escritorio (360/768/1024/1440).
 
 ## 11. Fases de implementación
+
+> **Nota de vigencia:** las fases, estimaciones y checklists de §10–§13 conservan la planificación original. La implementación actual ya cubre el alcance funcional de las Fases 1–7 y añadió autenticación ampliada, Cloudinary y filtros avanzados; el estado vigente está en el encabezado, en las notas de Fase 5–7 y en §14.
 
 Estimaciones orientativas para un desarrollador; son ajustables y dependen de la validación con el evaluador.
 
@@ -745,10 +781,10 @@ Estimaciones orientativas para un desarrollador; son ajustables y dependen de la
 
 | # | Tema | Estado / recomendación |
 | --- | --- | --- |
-| 1 | Sustitución de .NET Core por NestJS | **Crítico.** Confirmar con el evaluador antes de invertir en el backend. |
+| 1 | Sustitución de .NET Core por NestJS | **Resuelto.** El usuario confirmó que Node.js + NestJS es aceptable; no hay migración pendiente. |
 | 2 | Zona horaria del hotel para `checkIn >= hoy` | Propuesto: campo `timezone` IANA por hotel, default `America/Bogota`; confirmar valor por defecto. |
-| 3 | Almacenamiento del token en frontend | Propuesto: Bearer en `Authorization` con token en memoria + `sessionStorage`. Alternativa más segura: cookie `HttpOnly` + `Secure` + `SameSite` + CSRF. Confirmar. |
-| 4 | Refresh tokens / revocación | Fuera de v1 (access token 15 min, re-login al expirar). Añadir si el evaluador lo requiere. |
+| 3 | Almacenamiento del token en frontend | **Implementado:** access token Bearer en memoria + `sessionStorage`; refresh token en cookie `HttpOnly`/`Secure`/`SameSite`. Riesgo residual XSS sobre `sessionStorage` documentado. |
+| 4 | Refresh tokens / revocación | **Implementado:** rotación, hash en base, revocación por familia y logout. Se añadirá protección CSRF solo si se configura `SameSite=none`. |
 | 5 | Eliminación de hotel con reseñas | v1: cascada (fotos, tipos, unidades, reseñas). Con reservas/historial futuro: bloquear con `409`. Confirmar. |
 | 6 | Compatibilidad de versiones Angular / Spartan UI / Tailwind / Prisma | Verificar matrices oficiales al crear el proyecto y fijar versiones en lockfile; no asumir imports ni comandos. |
 | 7 | Precisión de la calificación | Redondeo a 2 decimales (half-up); UI formatea a 1–2 decimales. Confirmar si se requiere 1 decimal. |
@@ -759,8 +795,9 @@ Estimaciones orientativas para un desarrollador; son ajustables y dependen de la
 
 ## 14. Próximos pasos inmediatos
 
-1. **Confirmar con el evaluador** la aceptación de NestJS en lugar de .NET Core (riesgo #1).
-2. Confirmar zona horaria por defecto (#2) y estrategia de almacenamiento del token (#3).
-3. Ejecutar **Fase 0:** inicializar backend, frontend y Docker Compose.
-4. Ejecutar **Fase 1:** `schema.prisma`, migraciones y seed.
-5. Avanzar por fases 2 → 5 hasta tener la API estable y documentada, y luego 6 → 9 para frontend, calidad y entrega.
+Las Fases 1–7 ya están implementadas (catálogo, administración, fotos, habitaciones, reseñas, filtros y autenticación). El stack y el alcance de autenticación, fotos y reservas están confirmados. Los pendientes de cierre son:
+
+1. Seguridad transversal: Helmet, límite explícito de body, rate limiting, `requestId`, formato uniforme de errores y validación de variables de entorno.
+2. Health/readiness y Swagger/OpenAPI.
+3. Desplegar y verificar frontend en Vercel, backend en Render, Neon y Cloudinary (el checklist está en el README raíz). Docker/Compose queda como alternativa opcional.
+4. Ejecución final de pruebas, lint y build.

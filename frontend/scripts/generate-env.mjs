@@ -28,7 +28,10 @@ function parseEnv(content) {
   return result;
 }
 
-const env = existsSync(envPath) ? parseEnv(readFileSync(envPath, 'utf8')) : {};
+// En Vercel/Render las variables llegan por process.env. Las variables de
+// proceso sobrescriben al .env local para compilar con la API pública.
+const fileEnv = existsSync(envPath) ? parseEnv(readFileSync(envPath, 'utf8')) : {};
+const env = { ...fileEnv, ...process.env };
 
 const config = {
   production: env.NODE_ENV === 'production' || env.APP_PRODUCTION === 'true',
